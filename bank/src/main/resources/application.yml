@@ -1,0 +1,25 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:DumbDumbSkateshop}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:5348}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate.default_schema: bank
+      hibernate.dialect: org.hibernate.dialect.PostgreSQLDialect
+      hibernate.jdbc.lob.non_contextual_creation: true
+
+# 你旧项目里的业务参数，建议归到 bank 命名空间
+bank:
+  fee:
+    rate:
+      percent: ${BANK_FEE_RATE_PERCENT:2.0}
+  revenue:
+    account-id: ${BANK_REVENUE_ACCOUNT_ID:3}
+
