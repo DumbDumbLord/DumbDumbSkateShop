@@ -1,6 +1,6 @@
 package com.comp5348.store.controller;
 
-import com.comp5348.store.model.request.UserRequest;
+import com.comp5348.store.dto.UserRequest;
 import com.comp5348.store.service.UserService;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +24,8 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
-
-
     @PostMapping("/login")
-    public ResponseEntity<Map> Login(@RequestBody UserRequest request) {
+    public ResponseEntity<Map<String, String>> Login(@RequestBody UserRequest request) {
         return ResponseEntity.ok(userService.login(request));
     }
 }

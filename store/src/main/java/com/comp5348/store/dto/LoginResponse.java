@@ -1,4 +1,4 @@
-package com.comp5348.store.model.response;
+package com.comp5348.store.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

@@ -1,4 +1,4 @@
-package com.comp5348.store.service.impl;
+package com.comp5348.store.service;
 
 import com.comp5348.store.model.LoginUser;
 import com.comp5348.store.model.User;

@@ -10,7 +10,8 @@ import java.time.Instant;
         uniqueConstraints = @UniqueConstraint(name="uk_idem_key", columnNames = "idempotency_key")
 )
 public class PaymentTxn {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Enumerated(EnumType.STRING)

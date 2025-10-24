@@ -1,4 +1,4 @@
-package com.comp5348.store.model.request;
+package com.comp5348.store.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;

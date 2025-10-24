@@ -5,6 +5,9 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 public record CreateOrderRequest(
-        @NotNull Long productId,
-        @Min(1) Integer quantity
+        @NotNull
+        Long productId,
+
+        @Min(1)
+        Integer quantity
 ) {}

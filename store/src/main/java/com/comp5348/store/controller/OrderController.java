@@ -15,7 +15,7 @@ public class OrderController {
     public OrderController(OrderService orders) { this.orders = orders; }
 
     @PostMapping("/orders")
-    public ResponseEntity<OrderView> create(
+    public ResponseEntity<OrderView> createOrder(
             @RequestHeader("Idempotency-Key") String key,
             @RequestParam(value="bankMock", required=false) String bankMock,
             @Valid @RequestBody CreateOrderRequest req) {
@@ -25,7 +25,7 @@ public class OrderController {
     }
 
     @GetMapping("/orders/{id}")
-    public ResponseEntity<OrderView> get(@PathVariable Long id) {
+    public ResponseEntity<OrderView> getOrder(@PathVariable Long id) {
         OrderView v = orders.get(id);
         return v == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(v);
     }

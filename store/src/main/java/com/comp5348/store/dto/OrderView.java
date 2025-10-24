@@ -3,4 +3,8 @@ package com.comp5348.store.dto;
 
 import java.math.BigDecimal;
 
-public record OrderView(Long orderId, String status, BigDecimal totalAmount) {}
+public record OrderView(
+        Long orderId,
+        String status,
+        BigDecimal totalAmount
+) {}
