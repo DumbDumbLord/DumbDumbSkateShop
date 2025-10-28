@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
+@CrossOrigin(origins = "http://localhost:3000")
 public class OrderController {
     private final OrderService orders;
     public OrderController(OrderService orders) { this.orders = orders; }
@@ -27,6 +28,17 @@ public class OrderController {
     @GetMapping("/orders/{id}")
     public ResponseEntity<OrderView> get(@PathVariable Long id) {
         OrderView v = orders.get(id);
+        return v == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(v);
+    }
+
+    @GetMapping("/orders")
+    public ResponseEntity<?> getAllOrders(@RequestParam(required = false) Long userId) {
+        return ResponseEntity.ok(orders.getAllOrders(userId));
+    }
+
+    @PostMapping("/orders/{id}/cancel")
+    public ResponseEntity<OrderView> cancelOrder(@PathVariable Long id) {
+        OrderView v = orders.cancelOrder(id);
         return v == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(v);
     }
 }

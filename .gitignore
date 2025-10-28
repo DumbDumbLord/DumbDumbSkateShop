@@ -39,3 +39,6 @@ out/
 .DS_Store
 pgdata/
 node_modules/
+
+#Data base configuration files ignore
+**/src/main/resources/application.yml

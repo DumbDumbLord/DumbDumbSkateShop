@@ -27,4 +27,10 @@ public class InventoryService {
         s.setQuantity(s.getQuantity() + qty);
         stocks.save(s);
     }
+
+    public java.util.List<WarehouseStock> findStocksByProduct(Long productId) {
+        return stocks.findAll().stream()
+            .filter(s -> s.getProduct().getId().equals(productId))
+            .collect(java.util.stream.Collectors.toList());
+    }
 }

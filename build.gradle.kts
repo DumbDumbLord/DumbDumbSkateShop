@@ -7,6 +7,14 @@ plugins {
 group = "com.comp5348"
 version = "0.0.1-SNAPSHOT"
 
+// 根项目不是 Spring Boot 应用，禁用 bootJar 和 bootRun
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
+    enabled = false
+}
+tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    enabled = false
+}
+
 allprojects {
     repositories { mavenCentral() }
 }
