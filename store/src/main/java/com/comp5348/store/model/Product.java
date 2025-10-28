@@ -4,11 +4,62 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 
 @Entity
+@Table(name = "product")
 public class Product {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(nullable=false, unique=true) private String sku;
-    @Column(nullable=false) private String name;
-    @Column(nullable=false) private BigDecimal price;
-    // getters/setters...
+
+    @Column(nullable = false, unique = true)
+    private String sku;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal price;
+
+    // --- JPA 必需无参构造 ---
+    public Product() {}
+
+    // --- 可选便捷构造 ---
+    public Product(String sku, String name, BigDecimal price) {
+        this.sku = sku;
+        this.name = name;
+        this.price = price;
+    }
+
+    // --- getters / setters ---
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {  // 一般不手动设置，保留以兼容
+        this.id = id;
+    }
+
+    public String getSku() {
+        return sku;
+    }
+
+    public void setSku(String sku) {
+        this.sku = sku;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
+    }
 }
