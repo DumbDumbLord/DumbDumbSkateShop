@@ -18,7 +18,7 @@ public class UserEmailRepository {
      * Assumes Store schema name is "store" and tables are "orders" and "users".
      */
     public Optional<String> findEmailByOrderId(Long orderId) {
-        String sql = "select u.email from store.orders o join store.users u on u.id = o.user_id where o.id = ?";
+        String sql = "select u.email from store.orders o join store.users u on u.id = o.user_id where o.user_id = ?";
         try {
             String email = jdbcTemplate.query(sql, ps -> ps.setLong(1, orderId), rs -> {
                 if (rs.next()) return rs.getString(1);
