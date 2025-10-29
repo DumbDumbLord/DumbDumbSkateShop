@@ -2,61 +2,48 @@ package com.comp5348.store.service;
 
 import com.comp5348.store.dto.LoginRequest;
 import com.comp5348.store.dto.LoginResponse;
+import com.comp5348.store.model.LoginUser;
 import com.comp5348.store.model.User;
 import com.comp5348.store.repository.UserRepository;
 import com.comp5348.store.config.SecurityConfig.PasswordEncoder;
+import com.comp5348.store.util.JwtUtil;
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Base64;
-import java.util.Optional;
+import java.util.*;
 
+@Slf4j
 @Service
+@AllArgsConstructor
 public class AuthService {
     private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
-
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
+//    private final PasswordEncoder passwordEncoder;
+    private final BCryptPasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
 
     public Optional<LoginResponse> login(LoginRequest request) {
         System.out.println("=== Login Attempt ===");
         System.out.println("Username: " + request.username());
-        
-        Optional<User> userOpt = userRepository.findByUsername(request.username());
-        
-        if (userOpt.isEmpty()) {
-            System.out.println("User not found: " + request.username());
-            return Optional.empty();
+
+        UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(request.username(), request.password());
+        Authentication authentication = authenticationManager.authenticate(authenticationToken);
+
+        if (Objects.isNull(authentication)) {
+            throw new RuntimeException("Invalid username or password");
         }
 
-        User user = userOpt.get();
-        System.out.println("User found - ID: " + user.getId() + ", Role: " + user.getRole());
-        
-        // Verify password
-        String inputHash = passwordEncoder.encode(request.password());
-        String storedHash = user.getPasswordHash();
-        System.out.println("Password match: " + inputHash.equals(storedHash));
-        
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            System.out.println("Password mismatch for user: " + request.username());
-            return Optional.empty();
-        }
+        LoginUser loginUser = (LoginUser) authentication.getPrincipal();
+        String userId = loginUser.getUser().getId().toString();
+        String jwt = JwtUtil.createJWT(userId);
 
-        // Generate simple token (in production, use JWT)
-        String token = Base64.getEncoder().encodeToString(
-            (user.getId() + ":" + user.getUsername() + ":" + user.getRole()).getBytes()
-        );
 
-        System.out.println("Login successful - User ID: " + user.getId());
-        return Optional.of(new LoginResponse(
-            user.getId(),
-            user.getUsername(),
-            user.getEmail(),
-            user.getRole(),
-            token
-        ));
+        return Optional.of(new LoginResponse(jwt));
+
     }
 
     public User createUser(String username, String password, String email, String role) {
@@ -81,17 +68,18 @@ public class AuthService {
         // Create new customer user
         User user = createUser(username, password, email, "CUSTOMER");
 
-        // Generate token
-        String token = Base64.getEncoder().encodeToString(
-            (user.getId() + ":" + user.getUsername() + ":" + user.getRole()).getBytes()
-        );
+        String userId = user.getId().toString();
+        String jwt = JwtUtil.createJWT(userId);
+
+        log.info("Registered user: {}, jwt: {}", userId, jwt);
+
 
         return Optional.of(new LoginResponse(
-            user.getId(),
-            user.getUsername(),
-            user.getEmail(),
-            user.getRole(),
-            token
+//            user.getId(),
+//            user.getUsername(),
+//            user.getEmail(),
+//            user.getRole(),
+            jwt
         ));
     }
 }

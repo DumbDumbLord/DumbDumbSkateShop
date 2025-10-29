@@ -4,8 +4,10 @@ server:
 spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:DumbDumbSkateshop}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASS:5348}
+    username: root
+    password: abcd1234
+#    username: ${DB_USER:postgres}
+#    password: ${DB_PASS:5348}
   jpa:
     hibernate:
       ddl-auto: update

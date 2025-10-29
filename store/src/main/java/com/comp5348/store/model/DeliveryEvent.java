@@ -3,6 +3,7 @@ package com.comp5348.store.model;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+
 @Entity
 @Table(
         name = "delivery_event",
