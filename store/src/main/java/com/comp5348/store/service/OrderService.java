@@ -1,7 +1,9 @@
 // service/OrderService.java
 package com.comp5348.store.service;
 
+import com.comp5348.store.dto.EmailNotification;
 import com.comp5348.store.dto.OrderView;
+import com.comp5348.store.dto.RefundRequest;
 import com.comp5348.store.model.*;
 import com.comp5348.store.repository.*;
 import jakarta.transaction.Transactional;
@@ -22,12 +24,16 @@ public class OrderService {
     private final BankClient bank;
     private final DeliveryClient delivery;
     private final EmailClient email;
+    private final MessagePublisher messagePublisher;
+    private final UserRepository userRepository;
 
     public OrderService(OrderRepository orders, OrderItemRepository orderItems,
                         ProductRepository products, InventoryService inventory,
-                        BankClient bank, DeliveryClient delivery, EmailClient email) {
+                        BankClient bank, DeliveryClient delivery, EmailClient email,
+                        MessagePublisher messagePublisher, UserRepository userRepository) {
         this.orders = orders; this.orderItems = orderItems; this.products = products;
         this.inventory = inventory; this.bank = bank; this.delivery = delivery; this.email = email;
+        this.messagePublisher = messagePublisher; this.userRepository = userRepository;
     }
 
     @Transactional
@@ -64,8 +70,9 @@ public class OrderService {
         OrderItem item = new OrderItem();
         item.setOrder(o); item.setProduct(product); item.setQty(qty);
         item.setPriceAtOrder(product.getPrice());
+        item.setWarehouseStockId(chosen.getId()); // Store which warehouse stock was reserved
         orderItems.save(item);
-        log.info("Order item saved");
+        log.info("Order item saved with warehouseStockId: {}", chosen.getId());
 
         // 3) 支付
         boolean paid = false;
@@ -81,13 +88,25 @@ public class OrderService {
             log.warn("Payment failed, restocking and marking order as FAILED");
             inventory.restock(chosen.getId(), qty);
             o.setStatus("FAILED"); orders.save(o);
-            email.send(o.getId(),"FAILED","customer@example.com","Order Failed","Bank payment failed");
+            
+            // Send email notification via message queue
+            String userEmail = getUserEmail(userId);
+            EmailNotification emailNotification = new EmailNotification(
+                o.getId(), "FAILED", userEmail, "Order Failed", "Bank payment failed"
+            );
+            messagePublisher.publishEmailNotification(emailNotification);
             return toView(o);
         }
 
         o.setStatus("PAID"); orders.save(o);
         log.info("Order status updated to PAID");
-        email.send(o.getId(),"PAID","customer@example.com","Payment Success","Your order is paid");
+        
+        // Send email notification via message queue
+        String userEmail = getUserEmail(userId);
+        EmailNotification emailNotification = new EmailNotification(
+            o.getId(), "PAID", userEmail, "Payment Success", "Your order is paid"
+        );
+        messagePublisher.publishEmailNotification(emailNotification);
 
         // 4) 发运（Delivery 会异步回调推进状态）
         try {
@@ -132,8 +151,8 @@ public class OrderService {
 
         Order order = orderOpt.get();
         
-        // Can only cancel if not yet delivered
-        if (order.getStatus().equals("DELIVERED") || order.getStatus().equals("CANCELLED")) {
+        // Can only cancel if not yet fulfilled or delivered
+        if (order.getStatus().equals("FULFILLED") || order.getStatus().equals("DELIVERED") || order.getStatus().equals("CANCELLED")) {
             throw new IllegalStateException("Cannot cancel order in status: " + order.getStatus());
         }
 
@@ -142,36 +161,55 @@ public class OrderService {
             .filter(item -> item.getOrder().getId().equals(orderId))
             .collect(java.util.stream.Collectors.toList());
 
-        // Restock inventory
+        // Restock inventory using exact warehouseStockId
         for (var item : items) {
-            // Find the stock that was reserved
-            var stocks = inventory.findStocksByProduct(item.getProduct().getId());
-            if (!stocks.isEmpty()) {
-                inventory.restock(stocks.get(0).getId(), item.getQty());
+            if (item.getWarehouseStockId() != null) {
+                inventory.restock(item.getWarehouseStockId(), item.getQty());
+                log.info("Restocked {} units to warehouseStockId: {}", item.getQty(), item.getWarehouseStockId());
+            } else {
+                log.warn("No warehouseStockId found for order item, falling back to product-based restocking");
+                // Fallback to old method if warehouseStockId is null
+                var stocks = inventory.findStocksByProduct(item.getProduct().getId());
+                if (!stocks.isEmpty()) {
+                    inventory.restock(stocks.get(0).getId(), item.getQty());
+                }
             }
         }
 
-        // If payment was made, refund
+        // If payment was made, publish refund request to queue
         if (order.getStatus().equals("PAID") || order.getStatus().equals("FULFILLED")) {
-            try {
-                bank.refund(order.getId(), order.getTotalAmount(), order.getIdempotencyKey() + "-refund");
-                email.send(order.getId(), "REFUNDED", "customer@example.com", 
-                    "Order Cancelled", "Your payment has been refunded");
-            } catch (Exception e) {
-                log.warn("Refund failed: {}", e.getMessage());
-            }
+            String refundIdemKey = order.getIdempotencyKey() + "-refund";
+            RefundRequest refundRequest = new RefundRequest(
+                order.getId(), 
+                order.getTotalAmount(), 
+                refundIdemKey, 
+                order.getUserId()
+            );
+            messagePublisher.publishRefundRequest(refundRequest);
+            log.info("Published refund request for orderId: {}", order.getId());
         }
 
         order.setStatus("CANCELLED");
         orders.save(order);
 
-        email.send(order.getId(), "CANCELLED", "customer@example.com", 
-            "Order Cancelled", "Your order has been cancelled");
+        // Send cancellation email notification via message queue
+        String userEmail = getUserEmail(order.getUserId());
+        EmailNotification emailNotification = new EmailNotification(
+            order.getId(), "CANCELLED", userEmail, 
+            "Order Cancelled", "Your order has been cancelled"
+        );
+        messagePublisher.publishEmailNotification(emailNotification);
 
         return toView(order);
     }
 
     private OrderView toView(Order o) {
         return new OrderView(o.getId(), o.getStatus(), o.getTotalAmount());
+    }
+
+    private String getUserEmail(Long userId) {
+        return userRepository.findById(userId)
+            .map(User::getEmail)
+            .orElse("customer@example.com"); // Fallback email
     }
 }

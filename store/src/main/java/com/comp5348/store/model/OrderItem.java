@@ -24,6 +24,9 @@ public class OrderItem {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal priceAtOrder;
 
+    @Column(nullable = true)
+    private Long warehouseStockId; // Track which warehouse stock was reserved
+
     // --- JPA 必需的无参构造 ---
     public OrderItem() {}
 
@@ -74,5 +77,13 @@ public class OrderItem {
 
     public void setPriceAtOrder(BigDecimal priceAtOrder) {
         this.priceAtOrder = priceAtOrder;
+    }
+
+    public Long getWarehouseStockId() {
+        return warehouseStockId;
+    }
+
+    public void setWarehouseStockId(Long warehouseStockId) {
+        this.warehouseStockId = warehouseStockId;
     }
 }
