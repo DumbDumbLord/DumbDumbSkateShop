@@ -45,13 +45,35 @@ public class DeliveryWebhookService {
         }
 
         switch (status) {
+            case "PICKUP", "PICKED_UP" -> {
+                // 货物已从仓库取走，现在在配送中心
+                emailClient.send(o.getId(), "PICKED_UP", "customer@example.com",
+                        "Order Picked Up",
+                        "Good news! Your order #" + o.getId() + " has been picked up from the warehouse and is now at the delivery center.");
+                log.info("Order {} - Goods picked up from warehouse", o.getId());
+            }
+            case "IN_TRANSIT", "ON_THE_WAY" -> {
+                // 货物在配送车上
+                emailClient.send(o.getId(), "IN_TRANSIT", "customer@example.com",
+                        "Order On The Way",
+                        "Your order #" + o.getId() + " is on the delivery truck and heading your way!");
+                log.info("Order {} - In transit", o.getId());
+            }
+            case "OUT_FOR_DELIVERY" -> {
+                // 即将送达
+                emailClient.send(o.getId(), "OUT_FOR_DELIVERY", "customer@example.com",
+                        "Order Out for Delivery",
+                        "Your order #" + o.getId() + " is out for delivery and will arrive soon!");
+                log.info("Order {} - Out for delivery", o.getId());
+            }
             case "DELIVERED" -> {
                 if (!"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("FULFILLED");
                     orders.save(o);
                     emailClient.send(o.getId(), "DELIVERED", "customer@example.com",
-                            "Your order is delivered", "Order " + o.getId() + " has been delivered.");
-                    log.info("Order {} -> FULFILLED", o.getId());
+                            "Order Delivered",
+                            "Great! Your order #" + o.getId() + " has been successfully delivered. Thank you for your purchase!");
+                    log.info("Order {} -> FULFILLED (delivered)", o.getId());
                 }
             }
             case "LOST" -> {
@@ -59,15 +81,14 @@ public class DeliveryWebhookService {
                     o.setStatus("LOST");
                     orders.save(o);
                     emailClient.send(o.getId(), "LOST", "customer@example.com",
-                            "Delivery issue", "Order " + o.getId() + " is lost in transit.");
+                            "Delivery Issue - Order Lost",
+                            "We're sorry, but order #" + o.getId() + " appears to be lost in transit. Please contact customer service for a refund or replacement.");
                     log.info("Order {} -> LOST", o.getId());
                 }
             }
-            // 其它阶段（PICKUP/IN_TRANSIT/OUT_FOR_DELIVERY 等）你可选择：
-            // 1) 不改订单主状态，仅记录事件（当前做法）
-            // 2) 如果想展示进度，可在 Order 中新增 progress 字段或建 order_event 表
             default -> {
-                // 仅记录事件，保持现状
+                // 其他状态仅记录事件
+                log.info("Order {} - Delivery event: {}", o.getId(), status);
             }
         }
     }

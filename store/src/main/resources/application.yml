@@ -3,9 +3,9 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:DumbDumbSkateshop}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASS:5348}
+    url: jdbc:postgresql://localhost:5432/DumbDumbSkateshop
+    username: postgres
+    password: "cqy12345"
   jpa:
     hibernate:
       ddl-auto: update
@@ -16,6 +16,20 @@ spring:
       # 下两行可要可不要；Boot 3 会自动识别方言
       hibernate.dialect: org.hibernate.dialect.PostgreSQLDialect
       hibernate.jdbc.lob.non_contextual_creation: true
+  
+  # RabbitMQ配置
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          initial-interval: 3000
+          max-attempts: 3
 
 # 对外服务基址（与端口保持一致）
 store:

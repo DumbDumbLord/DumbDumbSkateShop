@@ -3,9 +3,10 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:DumbDumbSkateshop}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASS:5348}
+    url: jdbc:postgresql://localhost:5432/DumbDumbSkateshop
+    username: postgres
+    password: "cqy12345"
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -22,4 +23,8 @@ bank:
       percent: ${BANK_FEE_RATE_PERCENT:2.0}
   revenue:
     account-id: ${BANK_REVENUE_ACCOUNT_ID:3}
+
+logging:
+  level:
+    org.hibernate.engine.jdbc.env.internal.JdbcEnvironmentInitiator: DEBUG
 
