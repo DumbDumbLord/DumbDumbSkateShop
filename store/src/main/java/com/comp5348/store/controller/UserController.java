@@ -4,10 +4,7 @@ import com.comp5348.store.dto.UserRequest;
 import com.comp5348.store.service.UserService;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
@@ -27,5 +24,10 @@ public class UserController {
     @PostMapping("/login")
     public ResponseEntity<Map<String, String>> Login(@RequestBody UserRequest request) {
         return ResponseEntity.ok(userService.login(request));
+    }
+
+    @GetMapping("/information")
+    public ResponseEntity<Map<String, String>> getUserInformation() {
+        return ResponseEntity.ok(userService.getUserInformation());
     }
 }

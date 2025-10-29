@@ -1,5 +1,6 @@
 package com.comp5348.store.model;
 
+import com.comp5348.common.enums.OrderStatus;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -17,8 +18,9 @@ public class Order {
     @Column(nullable=false)
     private Long userId; // 简化：固定演示用户
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable=false)
-    private String status; // CREATED, PAID, FULFILLED, FAILED, CANCELLING, CANCELLED
+    private OrderStatus status; // CREATED, PAID, FULFILLED, FAILED, CANCELLING, CANCELLED
 
     @Column(nullable=false)
     private BigDecimal totalAmount;
