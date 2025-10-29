@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authAPI } from '../services/api';
 
@@ -28,15 +28,48 @@ function Login() {
         navigate('/user');
       }
     } catch (err) {
-      setError('Invalid username or password');
+      console.error('Login error:', err);
+      if (err.code === 'ERR_NETWORK' || !err.response) {
+        setError('Cannot connect to server. Please make sure backend is running on port 8080.');
+      } else if (err.response?.status === 401) {
+        setError('Invalid username or password');
+      } else {
+        setError(`Login failed: ${err.message || 'Please try again.'}`);
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleQuickLogin = (user, pass) => {
+  const handleQuickLogin = async (user, pass) => {
     setUsername(user);
     setPassword(pass);
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await authAPI.login(user, pass);
+      const userData = response.data;
+      login(userData);
+      
+      // Redirect based on role
+      if (userData.role === 'ADMIN') {
+        navigate('/admin');
+      } else {
+        navigate('/user');
+      }
+    } catch (err) {
+      console.error('Login error:', err);
+      if (err.code === 'ERR_NETWORK' || !err.response) {
+        setError('Cannot connect to server. Please make sure backend is running on port 8080.');
+      } else if (err.response?.status === 401) {
+        setError('Invalid username or password');
+      } else {
+        setError(`Login failed: ${err.message || 'Please try again.'}`);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -95,7 +128,29 @@ function Login() {
           </button>
         </form>
 
-        <div style={{ marginTop: '24px', padding: '16px', background: '#f8f9fa', borderRadius: '8px' }}>
+        <div style={{ 
+          marginTop: '24px', 
+          textAlign: 'center',
+          padding: '16px',
+          background: '#f8f9fa',
+          borderRadius: '8px'
+        }}>
+          <p style={{ fontSize: '14px', color: '#6c757d' }}>
+            Don't have an account?{' '}
+            <Link 
+              to="/register" 
+              style={{ 
+                color: '#667eea', 
+                textDecoration: 'none',
+                fontWeight: '600'
+              }}
+            >
+              Register here
+            </Link>
+          </p>
+        </div>
+
+        <div style={{ marginTop: '16px', padding: '16px', background: '#f8f9fa', borderRadius: '8px' }}>
           <p style={{ fontSize: '14px', marginBottom: '12px', color: '#6c757d', fontWeight: '600' }}>
             Quick Login:
           </p>

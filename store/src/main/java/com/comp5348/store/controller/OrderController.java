@@ -18,10 +18,12 @@ public class OrderController {
     @PostMapping("/orders")
     public ResponseEntity<OrderView> create(
             @RequestHeader("Idempotency-Key") String key,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @RequestParam(value="bankMock", required=false) String bankMock,
             @Valid @RequestBody CreateOrderRequest req) {
-        // 简化：演示用户固定 ID=1
-        OrderView view = orders.placeSingleItem(1L, req.productId(), req.quantity(), key, bankMock);
+        // 如果没有传userId，使用默认的演示用户ID=1
+        Long actualUserId = userId != null ? userId : 1L;
+        OrderView view = orders.placeSingleItem(actualUserId, req.productId(), req.quantity(), key, bankMock);
         return ResponseEntity.ok(view);
     }
 

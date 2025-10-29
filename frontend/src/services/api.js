@@ -9,10 +9,35 @@ const api = axios.create({
   },
 });
 
+// 添加请求拦截器，自动添加用户ID到header
+api.interceptors.request.use(
+  (config) => {
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        if (user.userId) {
+          config.headers['X-User-Id'] = user.userId;
+        }
+      } catch (e) {
+        console.error('Failed to parse user data:', e);
+      }
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
 // Auth API
 export const authAPI = {
   login: (username, password) => 
     api.post('/auth/login', { username, password }),
+  register: (username, password, email) =>
+    api.post('/auth/register', { username, password, email }),
+  checkUsername: (username) =>
+    api.get(`/auth/check-username?username=${username}`),
 };
 
 // Products API

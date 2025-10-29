@@ -32,13 +32,24 @@ public class OrderService {
 
     @Transactional
     public OrderView placeSingleItem(Long userId, Long productId, int qty, String idemKey, String bankMock) {
+        log.info("=== Creating Order ===");
+        log.info("UserId: {}, ProductId: {}, Quantity: {}, IdempotencyKey: {}", userId, productId, qty, idemKey);
+        
         // 幂等：已有就直接返回
         Optional<Order> existed = orders.findByIdempotencyKey(idemKey);
-        if (existed.isPresent()) return toView(existed.get());
+        if (existed.isPresent()) {
+            log.info("Order already exists with idempotency key: {}", idemKey);
+            return toView(existed.get());
+        }
 
-        var product = products.findById(productId).orElseThrow();
+        var product = products.findById(productId).orElseThrow(
+            () -> new IllegalArgumentException("Product not found: " + productId)
+        );
+        log.info("Product found: {} - {}", product.getId(), product.getName());
+        
         // 1) 冻结/扣减库存（单仓）
         WarehouseStock chosen = inventory.reserveSingle(productId, qty);
+        log.info("Stock reserved from warehouse: {}", chosen.getWarehouse().getName());
 
         // 2) 创建订单
         BigDecimal total = product.getPrice().multiply(BigDecimal.valueOf(qty));
@@ -48,21 +59,26 @@ public class OrderService {
         o.setTotalAmount(total);
         o.setIdempotencyKey(idemKey);
         orders.save(o);
+        log.info("Order created with ID: {}, Total: {}", o.getId(), total);
 
         OrderItem item = new OrderItem();
         item.setOrder(o); item.setProduct(product); item.setQty(qty);
         item.setPriceAtOrder(product.getPrice());
         orderItems.save(item);
+        log.info("Order item saved");
 
         // 3) 支付
         boolean paid = false;
         try {
+            log.info("Calling bank payment API...");
             paid = bank.pay(o.getId(), total, idemKey, bankMock);
+            log.info("Bank payment result: {}", paid);
         } catch (Exception e) {
-            log.warn("Bank timeout/err: {}", e.getMessage());
+            log.error("Bank payment error: {}", e.getMessage(), e);
         }
         if (!paid) {
             // 补偿：回补库存并标记失败 + 邮件
+            log.warn("Payment failed, restocking and marking order as FAILED");
             inventory.restock(chosen.getId(), qty);
             o.setStatus("FAILED"); orders.save(o);
             email.send(o.getId(),"FAILED","customer@example.com","Order Failed","Bank payment failed");
@@ -70,11 +86,19 @@ public class OrderService {
         }
 
         o.setStatus("PAID"); orders.save(o);
+        log.info("Order status updated to PAID");
         email.send(o.getId(),"PAID","customer@example.com","Payment Success","Your order is paid");
 
         // 4) 发运（Delivery 会异步回调推进状态）
-        delivery.createShipment(o.getId(), chosen.getWarehouse().getId(), productId, qty);
+        try {
+            log.info("Creating shipment...");
+            delivery.createShipment(o.getId(), chosen.getWarehouse().getId(), productId, qty);
+            log.info("Shipment created successfully");
+        } catch (Exception e) {
+            log.error("Failed to create shipment: {}", e.getMessage(), e);
+        }
 
+        log.info("=== Order creation completed - Order ID: {} ===", o.getId());
         return toView(o);
     }
 
@@ -83,15 +107,20 @@ public class OrderService {
     }
 
     public java.util.List<OrderView> getAllOrders(Long userId) {
+        log.info("Getting orders for userId: {}", userId);
         if (userId != null) {
-            return orders.findAll().stream()
+            var userOrders = orders.findAll().stream()
                 .filter(o -> o.getUserId().equals(userId))
                 .map(this::toView)
                 .collect(java.util.stream.Collectors.toList());
+            log.info("Found {} orders for user {}", userOrders.size(), userId);
+            return userOrders;
         }
-        return orders.findAll().stream()
+        var allOrders = orders.findAll().stream()
             .map(this::toView)
             .collect(java.util.stream.Collectors.toList());
+        log.info("Found {} total orders", allOrders.size());
+        return allOrders;
     }
 
     @Transactional

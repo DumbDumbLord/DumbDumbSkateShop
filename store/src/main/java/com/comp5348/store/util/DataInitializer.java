@@ -32,13 +32,21 @@ public class DataInitializer {
 
     @PostConstruct
     public void init() {
+        System.out.println("=== Initializing Data ===");
+        
         // Create default users if they don't exist
         if (authService.findByUsername("customer").isEmpty()) {
-            authService.createUser("customer", "COMP5348", "customer@example.com", "CUSTOMER");
+            var customer = authService.createUser("customer", "COMP5348", "customer@example.com", "CUSTOMER");
+            System.out.println("Created customer user with ID: " + customer.getId());
+        } else {
+            System.out.println("Customer user already exists");
         }
         
         if (authService.findByUsername("admin").isEmpty()) {
-            authService.createUser("admin", "admin123", "admin@example.com", "ADMIN");
+            var admin = authService.createUser("admin", "admin123", "admin@example.com", "ADMIN");
+            System.out.println("Created admin user with ID: " + admin.getId());
+        } else {
+            System.out.println("Admin user already exists");
         }
 
         // Create sample products if none exist

@@ -30,9 +30,12 @@ function UserDashboard() {
 
   const loadOrders = async () => {
     try {
+      console.log('Loading orders for user:', user.userId);
       const response = await ordersAPI.getAll(user.userId);
+      console.log('Orders loaded:', response.data);
       setOrders(response.data);
     } catch (error) {
+      console.error('Failed to load orders:', error);
       showMessage('error', 'Failed to load orders');
     }
   };
@@ -55,13 +58,32 @@ function UserDashboard() {
 
     setLoading(true);
     try {
-      await ordersAPI.create(selectedProduct.id, quantity);
-      showMessage('success', 'Order placed successfully!');
+      console.log('Placing order:', {
+        productId: selectedProduct.id,
+        quantity: quantity,
+        userId: user.userId
+      });
+      
+      const response = await ordersAPI.create(selectedProduct.id, quantity);
+      console.log('Order created:', response.data);
+      
+      showMessage('success', `Order #${response.data.orderId} placed successfully!`);
       setSelectedProduct(null);
       setQuantity(1);
-      loadOrders();
+      
+      // 重新加载订单列表
+      await loadOrders();
     } catch (error) {
-      showMessage('error', error.response?.data?.message || 'Failed to place order. Check stock availability.');
+      console.error('Failed to place order:', error);
+      if (error.code === 'ERR_NETWORK' || !error.response) {
+        showMessage('error', 'Cannot connect to server. Please check backend is running.');
+      } else if (error.response?.data?.message) {
+        showMessage('error', error.response.data.message);
+      } else if (error.response?.status === 400) {
+        showMessage('error', 'Invalid order data or insufficient stock.');
+      } else {
+        showMessage('error', `Failed to place order: ${error.message}`);
+      }
     } finally {
       setLoading(false);
     }
