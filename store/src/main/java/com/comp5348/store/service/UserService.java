@@ -6,8 +6,6 @@ import com.comp5348.store.model.User;
 import com.comp5348.store.dto.UserRequest;
 import com.comp5348.store.repository.UserRepository;
 import com.comp5348.store.util.JwtUtil;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -53,15 +51,6 @@ public class UserService {
         LoginUser loginUser= (LoginUser) authentication.getPrincipal();
         String userId = loginUser.getUser().getId().toString();
         String jwt = JwtUtil.createJWT(userId);
-
-//        try {
-//            Map<String, Object> session = new HashMap<>();
-//            session.put("userId", userId);
-//            session.put("userName", loginUser.getUsername());
-//            redisTemplate.opsForValue().set("login:" + userId, new ObjectMapper().writeValueAsString(session), 300, TimeUnit.MINUTES);
-//        } catch (JsonProcessingException e) {
-//            throw new RuntimeException(e);
-//        }
 
         HashMap<String, String> map = new HashMap<>();
         map.put("token", jwt);
