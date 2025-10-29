@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
+import com.comp5348.bank.repo.UserEmailRepository;
 
 @Service
 public class RefundConsumer {
@@ -15,10 +16,12 @@ public class RefundConsumer {
     
     private final BankService bankService;
     private final RabbitTemplate rabbitTemplate;
+    private final UserEmailRepository userEmailRepository;
 
-    public RefundConsumer(BankService bankService, RabbitTemplate rabbitTemplate) {
+    public RefundConsumer(BankService bankService, RabbitTemplate rabbitTemplate, UserEmailRepository userEmailRepository) {
         this.bankService = bankService;
         this.rabbitTemplate = rabbitTemplate;
+        this.userEmailRepository = userEmailRepository;
     }
 
     @RabbitListener(queues = RabbitMQConfig.REFUND_REQUEST_QUEUE)
@@ -37,11 +40,15 @@ public class RefundConsumer {
             log.info("Refund processed successfully for orderId: {}, status: {}", 
                 refundRequest.orderId(), refundTxn.getStatus());
             
+            // Resolve real user email from DB by order id
+            String toEmail = userEmailRepository.findEmailByOrderId(refundRequest.orderId())
+                    .orElse("customer@example.com");
+
             // Send success email notification
             EmailNotification emailNotification = new EmailNotification(
                 refundRequest.orderId(),
                 "REFUNDED",
-                "customer@example.com", // TODO: Get real user email
+                toEmail,
                 "Refund Processed",
                 "Your payment has been successfully refunded for order #" + refundRequest.orderId()
             );
@@ -58,11 +65,15 @@ public class RefundConsumer {
             log.error("Failed to process refund for orderId: {}, error: {}", 
                 refundRequest.orderId(), e.getMessage(), e);
             
+            // Resolve real user email from DB by order id
+            String toEmailFailed = userEmailRepository.findEmailByOrderId(refundRequest.orderId())
+                    .orElse("customer@example.com");
+
             // Send failure email notification
             EmailNotification emailNotification = new EmailNotification(
                 refundRequest.orderId(),
                 "REFUND_FAILED",
-                "customer@example.com", // TODO: Get real user email
+                toEmailFailed,
                 "Refund Failed",
                 "We encountered an issue processing your refund for order #" + refundRequest.orderId() + 
                 ". Please contact customer service."

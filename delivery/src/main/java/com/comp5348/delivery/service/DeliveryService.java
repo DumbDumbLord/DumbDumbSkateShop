@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import com.comp5348.delivery.repo.OrderStatusRepository;
 
 @Service
 public class DeliveryService {
@@ -26,23 +27,33 @@ public class DeliveryService {
     private final String callbackUrl;
     private final double lossRate;
     private final Random random = new Random();
+    private final OrderStatusRepository orderStatusRepo;
 
     public DeliveryService(ShipmentRepository shipments,
                            ShipmentItemRepository items,
                            ShipmentEventRepository events,
                            RestClient http,
                            @Value("${delivery.callback-url}") String callbackUrl,
-                           @Value("${delivery.loss-rate:0.05}") double lossRate) {
+                           @Value("${delivery.loss-rate:0.05}") double lossRate,
+                           OrderStatusRepository orderStatusRepo) {
         this.shipments = shipments; this.items = items; this.events = events;
         this.http = http; this.callbackUrl = callbackUrl; this.lossRate = lossRate;
+        this.orderStatusRepo = orderStatusRepo;
     }
 
     @Transactional
     public Shipment createShipment(Long orderId, List<Map<String,Object>> reqItems) {
+        // Only allow shipment creation if order is PAID
+        if (!orderStatusRepo.isPaid(orderId)) {
+            log.warn("Rejecting shipment creation. Order {} is not PAID", orderId);
+            throw new IllegalStateException("Order is not PAID");
+        }
         Shipment s = new Shipment();
         s.setOrderId(orderId);
         s.setStatus(ShipmentStatus.REQUESTED);
         shipments.save(s);
+
+        // check
 
         for (Map<String,Object> it : reqItems) {
             ShipmentItem si = new ShipmentItem();
@@ -65,6 +76,11 @@ public class DeliveryService {
                         ShipmentStatus.IN_TRANSIT, ShipmentStatus.OUT_FOR_DELIVERY));
 
         for (Shipment s : inProgress) {
+            // Ensure the related order is still PAID before advancing
+            if (!orderStatusRepo.isPaid(s.getOrderId())) {
+                log.warn("Skipping advance for shipment {} because order {} is not PAID", s.getId(), s.getOrderId());
+                continue;
+            }
             // 模拟丢包：本轮跳过一次回调/推进
             if (random.nextDouble() < lossRate) {
                 log.warn("Simulated loss for shipment {} (no callback this tick)", s.getId());
