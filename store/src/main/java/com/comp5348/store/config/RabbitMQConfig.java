@@ -36,7 +36,7 @@ public class RabbitMQConfig {
                 .withArgument("x-dead-letter-routing-key", EMAIL_DLQ)
                 .build();
     }
-
+    
     @Bean
     public Queue emailDlq() {
         return QueueBuilder.durable(EMAIL_DLQ).build();

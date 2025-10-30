@@ -1,24 +1,152 @@
 // service/InventoryService.java
 package com.comp5348.store.service;
 
+import com.comp5348.store.dto.WarehouseAllocation;
+import com.comp5348.store.exception.InsufficientStockException;
 import com.comp5348.store.model.WarehouseStock;
 import com.comp5348.store.repository.WarehouseStockRepository;
 import jakarta.transaction.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class InventoryService {
+    private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
+
     private final WarehouseStockRepository stocks;
     public InventoryService(WarehouseStockRepository stocks) { this.stocks = stocks; }
 
-    /** 选择一个可履约的仓并扣减；并发不足会因 @Version 抛异常回滚 */
+    /** 单仓分配（优先尝试） */
     @Transactional
     public WarehouseStock reserveSingle(Long productId, int qty) {
         WarehouseStock s = stocks
                 .findFirstByProductIdAndQuantityGreaterThanEqualOrderByQuantityDesc(productId, qty)
-                .orElseThrow(() -> new IllegalStateException("No stock available"));
+                .orElseThrow(() -> new InsufficientStockException(productId, getTotalAvailable(productId), qty));
         s.setQuantity(s.getQuantity() - qty);
         return stocks.save(s);
+    }
+
+    /**
+     * 智能库存分配：优先单仓库，不足时自动多仓库组合
+     */
+    @Transactional
+    public List<WarehouseAllocation> reserveStock(Long productId, int qty) {
+        log.info("Attempting to reserve {} units of product {}", qty, productId);
+
+        // 1️⃣ 检查总库存是否足够
+        int totalAvailable = getTotalAvailable(productId);
+        if (totalAvailable < qty) {
+            log.error("❌ Insufficient total stock: need {}, available {}", qty, totalAvailable);
+            throw new InsufficientStockException(productId, totalAvailable, qty);
+        }
+
+        // 2️⃣ 优先尝试单仓库履约
+        WarehouseStock single = stocks
+                .findFirstByProductIdAndQuantityGreaterThanEqualOrderByQuantityDesc(productId, qty)
+                .orElse(null);
+
+        if (single != null) {
+            log.info("✅ Single warehouse fulfillment possible: {} (available: {})",
+                    single.getWarehouse().getName(), single.getQuantity());
+            single.setQuantity(single.getQuantity() - qty);
+            stocks.save(single);
+
+            List<WarehouseAllocation> allocations = new ArrayList<>();
+            allocations.add(new WarehouseAllocation(
+                    single.getWarehouse().getId(),
+                    single.getId(),
+                    single.getWarehouse().getName(),
+                    qty
+            ));
+            return allocations;
+        }
+
+        // 3️⃣ 单仓库不足 → 启用多仓分配
+        log.info("Single warehouse insufficient, attempting multiple warehouse allocation...");
+        return reserveFromMultiple(productId, qty);
+    }
+
+    /**
+     * 多仓库组合分配（贪心算法）
+     */
+    @Transactional
+    public List<WarehouseAllocation> reserveFromMultiple(Long productId, int qty) {
+        // 获取所有有库存的仓库，按库存量降序排序
+        List<WarehouseStock> availableStocks = stocks.findAll().stream()
+                .filter(s -> s.getProduct().getId().equals(productId) && s.getQuantity() > 0)
+                .sorted(Comparator.comparing(WarehouseStock::getQuantity).reversed())
+                .collect(Collectors.toList());
+
+        if (availableStocks.isEmpty()) {
+            throw new InsufficientStockException(productId, 0, qty);
+        }
+
+        int totalAvailable = availableStocks.stream()
+                .mapToInt(WarehouseStock::getQuantity)
+                .sum();
+
+        if (totalAvailable < qty) {
+            throw new InsufficientStockException(productId, totalAvailable, qty);
+        }
+
+        // 贪心分配
+        List<WarehouseAllocation> allocations = new ArrayList<>();
+        int remaining = qty;
+
+        for (WarehouseStock stock : availableStocks) {
+            if (remaining <= 0) break;
+
+            int allocateQty = Math.min(stock.getQuantity(), remaining);
+            stock.setQuantity(stock.getQuantity() - allocateQty);
+            stocks.save(stock);
+
+            allocations.add(new WarehouseAllocation(
+                    stock.getWarehouse().getId(),
+                    stock.getId(),
+                    stock.getWarehouse().getName(),
+                    allocateQty
+            ));
+
+            log.info("Allocated {} units from warehouse: {} (remaining: {})",
+                    allocateQty, stock.getWarehouse().getName(), remaining - allocateQty);
+
+            remaining -= allocateQty;
+        }
+
+        if (remaining > 0) {
+            throw new InsufficientStockException(productId, totalAvailable - remaining, qty);
+        }
+
+        log.info("✅ Multiple warehouse allocation successful: {} warehouses used", allocations.size());
+        return allocations;
+    }
+
+    /** 获取总可用库存 */
+    public int getTotalAvailable(Long productId) {
+        return stocks.findAll().stream()
+                .filter(s -> s.getProduct().getId().equals(productId))
+                .mapToInt(WarehouseStock::getQuantity)
+                .sum();
+    }
+
+    /** 取消订单时回滚库存 */
+    @Transactional
+    public void restockMultiple(List<WarehouseAllocation> allocations) {
+        log.info("Restocking {} warehouse allocations", allocations.size());
+        for (WarehouseAllocation allocation : allocations) {
+            WarehouseStock stock = stocks.findById(allocation.warehouseStockId())
+                    .orElseThrow(() -> new IllegalStateException("Warehouse stock not found: " + allocation.warehouseStockId()));
+            stock.setQuantity(stock.getQuantity() + allocation.quantity());
+            stocks.save(stock);
+            log.info("Restocked {} units to warehouse: {} (new quantity: {})",
+                    allocation.quantity(), allocation.warehouseName(), stock.getQuantity());
+        }
     }
 
     @Transactional
@@ -28,9 +156,17 @@ public class InventoryService {
         stocks.save(s);
     }
 
-    public java.util.List<WarehouseStock> findStocksByProduct(Long productId) {
-        return stocks.findAll().stream()
-            .filter(s -> s.getProduct().getId().equals(productId))
-            .collect(java.util.stream.Collectors.toList());
+
+        /** 获取所有库存记录 */
+    public List<WarehouseStock> findAllStocks() {
+        return stocks.findAll();
     }
+
+    /** 获取指定产品的库存分布 */
+    public List<WarehouseStock> findStocksByProduct(Long productId) {
+        return stocks.findAll().stream()
+                .filter(s -> s.getProduct().getId().equals(productId))
+                .collect(Collectors.toList());
+    }
+
 }
