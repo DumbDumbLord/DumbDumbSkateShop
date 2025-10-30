@@ -17,3 +17,4 @@ public class InsufficientStockException extends RuntimeException {
     public int getAvailable() { return available; }
     public int getRequested() { return requested; }
 }
+
