@@ -55,12 +55,12 @@ public class DeliveryWebhookService {
                 }
             }
             case "LOST" -> {
-                if (!"LOST".equalsIgnoreCase(o.getStatus())) {
-                    o.setStatus("LOST");
+                if (!"CANCELLED".equalsIgnoreCase(o.getStatus())) {
+                    o.setStatus("CANCELLED");
                     orders.save(o);
                     emailClient.send(o.getId(), "LOST", "customer@example.com",
                             "Delivery issue", "Order " + o.getId() + " is lost in transit.");
-                    log.info("Order {} -> LOST", o.getId());
+                    log.info("Order {} -> CANCELLED (due to loss)", o.getId());
                 }
             }
             // 其它阶段（PICKUP/IN_TRANSIT/OUT_FOR_DELIVERY 等）你可选择：

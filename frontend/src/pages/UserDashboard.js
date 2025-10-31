@@ -113,8 +113,14 @@ function UserDashboard() {
       'FULFILLED': 'status-fulfilled',
       'CANCELLED': 'status-cancelled',
       'FAILED': 'status-failed',
+      'LOST': 'status-cancelled', // Map LOST to CANCELLED style
     };
     return `status-badge ${statusMap[status] || 'status-created'}`;
+  };
+
+  const getDisplayStatus = (status) => {
+    // Display LOST as CANCELLED
+    return status === 'LOST' ? 'CANCELLED' : status;
   };
 
   const canCancelOrder = (status) => {
@@ -246,7 +252,7 @@ function UserDashboard() {
                         <td>${order.totalAmount}</td>
                         <td>
                           <span className={getStatusBadgeClass(order.status)}>
-                            {order.status}
+                            {getDisplayStatus(order.status)}
                           </span>
                         </td>
                         <td>

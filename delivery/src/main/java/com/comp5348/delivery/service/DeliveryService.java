@@ -3,7 +3,8 @@ package com.comp5348.delivery.service;
 import com.comp5348.delivery.domain.*;
 import com.comp5348.delivery.repo.*;
 import jakarta.transaction.Transactional;
-import org.slf4j.Logger; import org.slf4j.LoggerFactory;
+import org.slf4j.Logger; 
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -15,6 +16,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import com.comp5348.delivery.repo.OrderStatusRepository;
+import com.comp5348.delivery.repo.OrderInfoRepository;
+import com.comp5348.delivery.dto.RefundRequest;
+import com.comp5348.delivery.dto.EmailNotification;
+import com.comp5348.delivery.config.RabbitMQConfig;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 @Service
 public class DeliveryService {
@@ -28,6 +34,8 @@ public class DeliveryService {
     private final double lossRate;
     private final Random random = new Random();
     private final OrderStatusRepository orderStatusRepo;
+    private final OrderInfoRepository orderInfoRepo;
+    private final RabbitTemplate rabbitTemplate;
 
     public DeliveryService(ShipmentRepository shipments,
                            ShipmentItemRepository items,
@@ -35,10 +43,14 @@ public class DeliveryService {
                            RestClient http,
                            @Value("${delivery.callback-url}") String callbackUrl,
                            @Value("${delivery.loss-rate:0.05}") double lossRate,
-                           OrderStatusRepository orderStatusRepo) {
+                           OrderStatusRepository orderStatusRepo,
+                           OrderInfoRepository orderInfoRepo,
+                           RabbitTemplate rabbitTemplate) {
         this.shipments = shipments; this.items = items; this.events = events;
         this.http = http; this.callbackUrl = callbackUrl; this.lossRate = lossRate;
         this.orderStatusRepo = orderStatusRepo;
+        this.orderInfoRepo = orderInfoRepo;
+        this.rabbitTemplate = rabbitTemplate;
     }
 
     @Transactional
@@ -83,8 +95,72 @@ public class DeliveryService {
             }
             // 模拟丢包：本轮跳过一次回调/推进
             if (random.nextDouble() < lossRate) {
-                log.warn("Simulated loss for shipment {} (no callback this tick)", s.getId());
-                continue;
+                log.error("Simulated loss for shipment {} (no callback this tick)", s.getId());
+                
+                // Handle delivery loss: refund and notify customer
+                try {
+                    log.info("Processing delivery loss for shipment {}, order {}", s.getId(), s.getOrderId());
+                    
+                    // Get order and user info
+                    var orderInfoOpt = orderInfoRepo.findOrderInfo(s.getOrderId());
+                    if (orderInfoOpt.isEmpty()) {
+                        log.error("Could not find order info for orderId: {}", s.getOrderId());
+                        continue;
+                    }
+                    
+                    var orderInfo = orderInfoOpt.get();
+                    String userEmail = orderInfo.email();
+                    
+                    // Log user email
+                    log.info("User email for refund notification: {}", userEmail);
+                    
+                    // Publish refund request
+                    String refundIdemKey = "delivery-loss-refund-" + s.getOrderId();
+                    RefundRequest refundRequest = new RefundRequest(
+                        s.getOrderId(),
+                        orderInfo.totalAmount(),
+                        refundIdemKey,
+                        orderInfo.userId()
+                    );
+                    
+                    rabbitTemplate.convertAndSend(
+                        RabbitMQConfig.ORDER_EXCHANGE,
+                        "refund.request",
+                        refundRequest
+                    );
+                    log.info("Published refund request for orderId: {}, amount: {}", s.getOrderId(), orderInfo.totalAmount());
+                    
+                    // Publish email notification
+                    EmailNotification emailNotification = new EmailNotification(
+                        s.getOrderId(),
+                        "PACKAGE_MISSING",
+                        userEmail,
+                        "Package Missing",
+                        "Package missing, your money has been refunded"
+                    );
+                    
+                    rabbitTemplate.convertAndSend(
+                        RabbitMQConfig.ORDER_EXCHANGE,
+                        "email.notification",
+                        emailNotification
+                    );
+                    log.info("Published email notification for package missing, orderId: {}", s.getOrderId());
+                    
+                } catch (Exception e) {
+                    log.error("Failed to process delivery loss for shipment {}: {}", s.getId(), e.getMessage(), e);
+                }
+                
+                // Update shipment status to LOST
+                s.setStatus(ShipmentStatus.LOST);
+                s.setUpdatedAt(Instant.now());
+                shipments.save(s);
+                recordEvent(s, ShipmentStatus.LOST.name());
+                
+                // Update order status to CANCELLED in database
+                orderStatusRepo.updateOrderStatus(s.getOrderId(), "CANCELLED");
+                log.info("Updated order {} status to CANCELLED due to shipment loss", s.getOrderId());
+                
+                break;
             }
 
             ShipmentStatus next = s.getStatus().next();
