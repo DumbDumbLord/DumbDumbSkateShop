@@ -84,6 +84,10 @@ public class DeliveryWebhookService {
                 if (!"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("FULFILLED");
                     orders.save(o);
+                    //var emailContent = EmailMessageTemplate.getOrderStatusMessage("DELIVERED");
+                    //emailClient.send(o.getId(), "DELIVERED", "customer@example.com",
+                    //        emailContent.subject(), emailContent.body());
+                    log.info("Order {} -> FULFILLED", o.getId());
                 }
                 sendEmailNotification(o.getId(), "DELIVERED", userEmail,
                         "Order Delivered",
@@ -94,8 +98,6 @@ public class DeliveryWebhookService {
                 if (!"CANCELLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("CANCELLED");
                     orders.save(o);
-                    emailClient.send(o.getId(), "LOST", "customer@example.com",
-                            "Delivery issue", "Order " + o.getId() + " is lost in transit.");
                     log.info("Order {} -> CANCELLED (due to loss)", o.getId());
                 }
                 sendEmailNotification(o.getId(), "LOST", userEmail,

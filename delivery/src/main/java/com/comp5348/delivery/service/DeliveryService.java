@@ -20,6 +20,7 @@ import com.comp5348.delivery.repo.OrderInfoRepository;
 import com.comp5348.delivery.dto.RefundRequest;
 import com.comp5348.delivery.dto.EmailNotification;
 import com.comp5348.delivery.config.RabbitMQConfig;
+import com.comp5348.common.util.EmailMessageTemplate;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 @Service
@@ -131,12 +132,13 @@ public class DeliveryService {
                     log.info("Published refund request for orderId: {}, amount: {}", s.getOrderId(), orderInfo.totalAmount());
                     
                     // Publish email notification
+                    var emailContent = EmailMessageTemplate.getOrderStatusMessage("PACKAGE_MISSING");
                     EmailNotification emailNotification = new EmailNotification(
                         s.getOrderId(),
                         "PACKAGE_MISSING",
                         userEmail,
-                        "Package Missing",
-                        "Package missing, your money has been refunded"
+                        emailContent.subject(),
+                        emailContent.body()
                     );
                     
                     rabbitTemplate.convertAndSend(
@@ -170,6 +172,31 @@ public class DeliveryService {
             s.setUpdatedAt(Instant.now());
             shipments.save(s);
             recordEvent(s, next.name());
+
+            // Send email notification for shipment status changes
+            try {
+                var orderInfoOpt = orderInfoRepo.findOrderInfo(s.getOrderId());
+                if (orderInfoOpt.isPresent()) {
+                    String userEmail = orderInfoOpt.get().email();
+                    var emailContent = EmailMessageTemplate.getShipmentStatusMessage(next.name());
+                    EmailNotification emailNotification = new EmailNotification(
+                        s.getOrderId(),
+                        next.name(),
+                        userEmail,
+                        emailContent.subject(),
+                        emailContent.body()
+                    );
+                    
+                    rabbitTemplate.convertAndSend(
+                        RabbitMQConfig.ORDER_EXCHANGE,
+                        "email.notification",
+                        emailNotification
+                    );
+                    log.info("Published email notification for shipment status {} to orderId: {}", next, s.getOrderId());
+                }
+            } catch (Exception e) {
+                log.error("Failed to publish email notification for shipment {}: {}", s.getId(), e.getMessage());
+            }
 
             // 回调 Store
             try {
