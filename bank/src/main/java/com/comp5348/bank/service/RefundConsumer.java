@@ -44,6 +44,8 @@ public class RefundConsumer {
             String toEmail = userEmailRepository.findEmailByOrderId(refundRequest.orderId())
                     .orElse("customer@example.com");
 
+            log.info("To email for orderId {}: {}", refundRequest.orderId(), toEmail);
+
             // Send success email notification
             EmailNotification emailNotification = new EmailNotification(
                 refundRequest.orderId(),

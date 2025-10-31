@@ -15,6 +15,7 @@ public class RabbitMQConfig {
     public static final String REFUND_REQUEST_QUEUE = "refund-request-queue";
     public static final String EMAIL_NOTIFICATION_QUEUE = "email-notification-queue";
     public static final String EMAIL_DLQ = "email-notification-dlq";
+    public static final String DELIVERY_REQUEST_QUEUE = "delivery-request-queue";
 
     // Exchange names
     public static final String ORDER_EXCHANGE = "order-exchange";
@@ -43,6 +44,14 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public Queue deliveryRequestQueue() {
+        return QueueBuilder.durable(DELIVERY_REQUEST_QUEUE)
+                .withArgument("x-dead-letter-exchange", "")
+                .withArgument("x-dead-letter-routing-key", "delivery-request-dlq")
+                .build();
+    }
+
+    @Bean
     public Binding refundRequestBinding() {
         return BindingBuilder.bind(refundRequestQueue())
                 .to(orderExchange())
@@ -54,6 +63,13 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(emailNotificationQueue())
                 .to(orderExchange())
                 .with("email.notification");
+    }
+
+    @Bean
+    public Binding deliveryRequestBinding() {
+        return BindingBuilder.bind(deliveryRequestQueue())
+                .to(orderExchange())
+                .with("delivery.request");
     }
 
     @Bean

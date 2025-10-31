@@ -1,6 +1,7 @@
 package com.comp5348.store.service;
 
 import com.comp5348.store.config.RabbitMQConfig;
+import com.comp5348.store.dto.DeliveryRequest;
 import com.comp5348.store.dto.EmailNotification;
 import com.comp5348.store.dto.RefundRequest;
 import org.slf4j.Logger;
@@ -46,6 +47,21 @@ public class MessagePublisher {
             log.error("Failed to publish email notification for orderId: {}, error: {}", 
                 emailNotification.orderId(), e.getMessage(), e);
             throw new RuntimeException("Failed to publish email notification", e);
+        }
+    }
+
+    public void publishDeliveryRequest(DeliveryRequest deliveryRequest) {
+        try {
+            rabbitTemplate.convertAndSend(
+                RabbitMQConfig.ORDER_EXCHANGE,
+                "delivery.request",
+                deliveryRequest
+            );
+            log.info("Published delivery request for orderId: {}", deliveryRequest.orderId());
+        } catch (Exception e) {
+            log.error("Failed to publish delivery request for orderId: {}, error: {}", 
+                deliveryRequest.orderId(), e.getMessage(), e);
+            throw new RuntimeException("Failed to publish delivery request", e);
         }
     }
 }

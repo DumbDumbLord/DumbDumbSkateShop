@@ -29,6 +29,11 @@ public class OrderStatusRepository {
     public boolean isPaid(Long orderId) {
         return findStatusByOrderId(orderId).map("PAID"::equals).orElse(false);
     }
+
+    public void updateOrderStatus(Long orderId, String status) {
+        String sql = "update store.orders set status = ? where id = ?";
+        jdbcTemplate.update(sql, status, orderId);
+    }
 }
 
 
