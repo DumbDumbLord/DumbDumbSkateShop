@@ -3,9 +3,10 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:DumbDumbSkateshop}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASS:5348}
+    url: jdbc:postgresql://localhost:5432/DumbDumbSkateshop
+    username: postgres
+    password: cqy12345   # ← 改成你能用 psql 登录的那个密码
+
   jpa:
     hibernate:
       ddl-auto: update

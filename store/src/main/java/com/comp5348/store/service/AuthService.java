@@ -39,11 +39,19 @@ public class AuthService {
         }
 
         LoginUser loginUser = (LoginUser) authentication.getPrincipal();
-        String userId = loginUser.getUser().getId().toString();
+        User user = loginUser.getUser();
+        String userId = user.getId().toString();
         String jwt = JwtUtil.createJWT(userId);
 
-
-        return Optional.of(new LoginResponse(jwt));
+        var response = new LoginResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getRole(),
+                jwt
+        );
+        log.info("User logged in: {}, jwt: {}", userId, jwt);
+        return Optional.of(response);
 
     }
 
@@ -93,7 +101,14 @@ public class AuthService {
 
         log.info("✅ Registered user: {} (ID: {}), jwt: {}", username, userId, jwt);
 
-        return Optional.of(new LoginResponse(jwt));
+
+        return Optional.of(new LoginResponse(
+            user.getId(),
+            user.getUsername(),
+            user.getEmail(),
+            user.getRole(),
+            jwt
+        ));
     }
 }
 

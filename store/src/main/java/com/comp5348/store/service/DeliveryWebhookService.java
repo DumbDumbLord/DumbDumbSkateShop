@@ -91,10 +91,12 @@ public class DeliveryWebhookService {
                 log.info("Order {} -> FULFILLED, notification sent", o.getId());
             }
             case "LOST" -> {
-                // 包裹丢失
-                if (!"LOST".equalsIgnoreCase(o.getStatus())) {
-                    o.setStatus("LOST");
+                if (!"CANCELLED".equalsIgnoreCase(o.getStatus())) {
+                    o.setStatus("CANCELLED");
                     orders.save(o);
+                    emailClient.send(o.getId(), "LOST", "customer@example.com",
+                            "Delivery issue", "Order " + o.getId() + " is lost in transit.");
+                    log.info("Order {} -> CANCELLED (due to loss)", o.getId());
                 }
                 sendEmailNotification(o.getId(), "LOST", userEmail,
                         "Delivery Issue - Package Lost",

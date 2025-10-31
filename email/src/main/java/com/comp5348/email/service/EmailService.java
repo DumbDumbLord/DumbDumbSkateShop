@@ -20,22 +20,15 @@ public class EmailService {
 
     @Transactional
     public EmailMessage send(Long orderId, String type, String to, String subject, String body) {
-        EmailMessage message = new EmailMessage();
-        message.setOrderId(orderId);
-        message.setType(type);
-        message.setToAddr(to);
-        message.setSubject(subject);
-        message.setBody(body);
-        message.setStatus("SENT");
-        message.setCreatedAt(Instant.now());
-        EmailMessage saved = repo.save(message);
-
-        log.info("""
-                EMAIL SENT:
-                """,
-                saved.getBody()
-        );
-
-        return saved;
+        // 真实项目会接入 SMTP 或云服务；本作业简化为落库 + 打日志
+        log.info("EMAIL SENT type={} orderId={} to={} subject={}, body={}", type, orderId, to, subject, body);
+        EmailMessage m = new EmailMessage();
+        m.setOrderId(orderId);
+        m.setType(type);
+        m.setToAddr(to);
+        m.setSubject(subject);
+        m.setBody(body);
+        m.setStatus("SENT");
+        return repo.save(m);
     }
 }
