@@ -5,6 +5,7 @@ import com.comp5348.store.model.DeliveryEvent;
 import com.comp5348.store.model.Order;
 import com.comp5348.store.repository.DeliveryEventRepository;
 import com.comp5348.store.repository.OrderRepository;
+import com.comp5348.common.util.EmailMessageTemplate;
 import jakarta.transaction.Transactional;
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -49,8 +50,9 @@ public class DeliveryWebhookService {
                 if (!"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("FULFILLED");
                     orders.save(o);
-                    emailClient.send(o.getId(), "DELIVERED", "customer@example.com",
-                            "Your order is delivered", "Order " + o.getId() + " has been delivered.");
+                    //var emailContent = EmailMessageTemplate.getOrderStatusMessage("DELIVERED");
+                    //emailClient.send(o.getId(), "DELIVERED", "customer@example.com",
+                    //        emailContent.subject(), emailContent.body());
                     log.info("Order {} -> FULFILLED", o.getId());
                 }
             }
@@ -58,8 +60,9 @@ public class DeliveryWebhookService {
                 if (!"CANCELLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("CANCELLED");
                     orders.save(o);
+                    var emailContent = EmailMessageTemplate.getOrderStatusMessage("LOST");
                     emailClient.send(o.getId(), "LOST", "customer@example.com",
-                            "Delivery issue", "Order " + o.getId() + " is lost in transit.");
+                            emailContent.subject(), emailContent.body());
                     log.info("Order {} -> CANCELLED (due to loss)", o.getId());
                 }
             }
