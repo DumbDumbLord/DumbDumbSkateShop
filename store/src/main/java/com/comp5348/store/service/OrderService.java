@@ -7,6 +7,7 @@ import com.comp5348.store.dto.RefundRequest;
 import com.comp5348.store.dto.WarehouseAllocation;
 import com.comp5348.store.model.*;
 import com.comp5348.store.repository.*;
+import com.comp5348.common.util.EmailMessageTemplate;
 import jakarta.transaction.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -118,8 +119,9 @@ public class OrderService {
             orders.save(o);
 
             String userEmail = getUserEmail(userId);
+            var emailContent = EmailMessageTemplate.getOrderStatusMessage("FAILED");
             EmailNotification emailNotification = new EmailNotification(
-                    o.getId(), "FAILED", userEmail, "Order Failed", "Bank payment failed"
+                    o.getId(), "FAILED", userEmail, emailContent.subject(), emailContent.body()
             );
             messagePublisher.publishEmailNotification(emailNotification);
             return new OrderView(o.getId(), o.getStatus(), o.getTotalAmount(), allocations);
@@ -131,8 +133,9 @@ public class OrderService {
 
         // 邮件通知
         String userEmail = getUserEmail(userId);
+        var emailContent = EmailMessageTemplate.getOrderStatusMessage("PAID");
         EmailNotification emailNotification = new EmailNotification(
-                o.getId(), "PAID", userEmail, "Payment Success", "Your order is paid"
+                o.getId(), "PAID", userEmail, emailContent.subject(), emailContent.body()
         );
         messagePublisher.publishEmailNotification(emailNotification);
 
@@ -234,9 +237,10 @@ public class OrderService {
         log.info("Order {} status updated to CANCELLED", orderId);
 
         String userEmail = getUserEmail(order.getUserId());
+        var emailContent = EmailMessageTemplate.getOrderStatusMessage("CANCELLED");
         EmailNotification emailNotification = new EmailNotification(
                 order.getId(), "CANCELLED", userEmail,
-                "Order Cancelled", "Your order has been cancelled"
+                emailContent.subject(), emailContent.body()
         );
         messagePublisher.publishEmailNotification(emailNotification);
 

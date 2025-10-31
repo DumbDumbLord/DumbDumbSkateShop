@@ -3,6 +3,7 @@ package com.comp5348.bank.service;
 import com.comp5348.bank.config.RabbitMQConfig;
 import com.comp5348.bank.dto.EmailNotification;
 import com.comp5348.bank.dto.RefundRequest;
+import com.comp5348.common.util.EmailMessageTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -47,12 +48,13 @@ public class RefundConsumer {
             log.info("To email for orderId {}: {}", refundRequest.orderId(), toEmail);
 
             // Send success email notification
+            var emailContent = EmailMessageTemplate.getOrderStatusMessage("REFUNDED");
             EmailNotification emailNotification = new EmailNotification(
                 refundRequest.orderId(),
                 "REFUNDED",
                 toEmail,
-                "Refund Processed",
-                "Your payment has been successfully refunded for order #" + refundRequest.orderId()
+                emailContent.subject(),
+                emailContent.body()
             );
             
             rabbitTemplate.convertAndSend(
@@ -72,13 +74,13 @@ public class RefundConsumer {
                     .orElse("customer@example.com");
 
             // Send failure email notification
+            var emailContentFailed = EmailMessageTemplate.getOrderStatusMessage("REFUND_FAILED");
             EmailNotification emailNotification = new EmailNotification(
                 refundRequest.orderId(),
                 "REFUND_FAILED",
                 toEmailFailed,
-                "Refund Failed",
-                "We encountered an issue processing your refund for order #" + refundRequest.orderId() + 
-                ". Please contact customer service."
+                emailContentFailed.subject(),
+                emailContentFailed.body()
             );
             
             try {
