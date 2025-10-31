@@ -25,6 +25,7 @@ public class AuthService {
 //    private final PasswordEncoder passwordEncoder;
     private final BCryptPasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
+    private final BankClient bankClient;
 
     public Optional<LoginResponse> login(LoginRequest request) {
         System.out.println("=== Login Attempt ===");
@@ -52,7 +53,25 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setEmail(email);
         user.setRole(role);
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+        
+        // 创建银行账户 - 给予初始余额 $10,000
+        try {
+            boolean accountCreated = bankClient.createBankAccount(
+                savedUser.getId(), 
+                username, 
+                new java.math.BigDecimal("10000.00")
+            );
+            if (accountCreated) {
+                log.info("✅ Bank account created for user: {} (ID: {})", username, savedUser.getId());
+            } else {
+                log.warn("⚠️ Failed to create bank account for user: {} (ID: {})", username, savedUser.getId());
+            }
+        } catch (Exception e) {
+            log.error("❌ Error creating bank account for user {}: {}", username, e.getMessage(), e);
+        }
+        
+        return savedUser;
     }
 
     public Optional<User> findByUsername(String username) {
@@ -62,25 +81,19 @@ public class AuthService {
     public Optional<LoginResponse> register(String username, String password, String email) {
         // Check if username already exists
         if (userRepository.findByUsername(username).isPresent()) {
+            log.warn("Registration failed: Username already exists: {}", username);
             return Optional.empty();
         }
 
-        // Create new customer user
+        // Create new customer user (with automatic bank account creation)
         User user = createUser(username, password, email, "CUSTOMER");
 
         String userId = user.getId().toString();
         String jwt = JwtUtil.createJWT(userId);
 
-        log.info("Registered user: {}, jwt: {}", userId, jwt);
+        log.info("✅ Registered user: {} (ID: {}), jwt: {}", username, userId, jwt);
 
-
-        return Optional.of(new LoginResponse(
-//            user.getId(),
-//            user.getUsername(),
-//            user.getEmail(),
-//            user.getRole(),
-            jwt
-        ));
+        return Optional.of(new LoginResponse(jwt));
     }
 }
 

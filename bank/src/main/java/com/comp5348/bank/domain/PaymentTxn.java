@@ -32,6 +32,18 @@ public class PaymentTxn {
 
     @Column(name="bank_tx_id", length=64)
     private String bankTxId;
+    
+    @Column(name="from_account_id")
+    private Long fromAccountId;          // 转出账户ID
+    
+    @Column(name="to_account_id")
+    private Long toAccountId;            // 转入账户ID
+    
+    @Column(name="balance_after", precision=18, scale=2)
+    private BigDecimal balanceAfter;     // 交易后余额（转出账户的余额）
+    
+    @Column(length=255)
+    private String description;          // 交易描述
 
     @Column(name="created_at", nullable=false)
     private Instant createdAt = Instant.now();
@@ -50,6 +62,14 @@ public class PaymentTxn {
     public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
     public String getBankTxId() { return bankTxId; }
     public void setBankTxId(String bankTxId) { this.bankTxId = bankTxId; }
+    public Long getFromAccountId() { return fromAccountId; }
+    public void setFromAccountId(Long fromAccountId) { this.fromAccountId = fromAccountId; }
+    public Long getToAccountId() { return toAccountId; }
+    public void setToAccountId(Long toAccountId) { this.toAccountId = toAccountId; }
+    public BigDecimal getBalanceAfter() { return balanceAfter; }
+    public void setBalanceAfter(BigDecimal balanceAfter) { this.balanceAfter = balanceAfter; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

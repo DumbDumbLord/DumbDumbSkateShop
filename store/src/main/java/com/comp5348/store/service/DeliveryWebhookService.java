@@ -1,12 +1,16 @@
 package com.comp5348.store.service;
 
 import com.comp5348.store.dto.DeliveryWebhookPayload;
+import com.comp5348.store.dto.EmailNotification;
 import com.comp5348.store.model.DeliveryEvent;
 import com.comp5348.store.model.Order;
+import com.comp5348.store.model.User;
 import com.comp5348.store.repository.DeliveryEventRepository;
 import com.comp5348.store.repository.OrderRepository;
+import com.comp5348.store.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import org.slf4j.Logger; import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;
@@ -17,10 +21,15 @@ public class DeliveryWebhookService {
 
     private final DeliveryEventRepository events;
     private final OrderRepository orders;
-    private final EmailClient emailClient;
+    private final MessagePublisher messagePublisher;
+    private final UserRepository userRepository;
 
-    public DeliveryWebhookService(DeliveryEventRepository events, OrderRepository orders, EmailClient emailClient) {
-        this.events = events; this.orders = orders; this.emailClient = emailClient;
+    public DeliveryWebhookService(DeliveryEventRepository events, OrderRepository orders,
+                                  MessagePublisher messagePublisher, UserRepository userRepository) {
+        this.events = events;
+        this.orders = orders;
+        this.messagePublisher = messagePublisher;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -37,38 +46,88 @@ public class DeliveryWebhookService {
         DeliveryEvent ev = new DeliveryEvent(p.shipmentId(), p.orderId(), status, p.eventTime());
         events.save(ev);
 
-        // 推进订单状态（只允许“前进不后退”）
+        // 获取订单信息
         Order o = orders.findById(p.orderId()).orElse(null);
         if (o == null) {
             log.warn("Order not found for delivery callback: orderId={}", p.orderId());
             return;
         }
 
+        // 获取用户邮箱
+        String userEmail = getUserEmail(o.getUserId());
+
+        // 根据配送状态发送邮件通知
         switch (status) {
+            case "PICKUP" -> {
+                // 要求: "when DeliveryCo has picked up the goods (and they're now in their depot)"
+                sendEmailNotification(o.getId(), "PICKUP", userEmail,
+                        "Order Picked Up",
+                        "Your order #" + o.getId() + " has been picked up from the warehouse and is now at the delivery depot.");
+                log.info("Order {} - PICKUP notification sent", o.getId());
+            }
+            case "IN_TRANSIT" -> {
+                // 要求: "when they're on the delivery truck"
+                sendEmailNotification(o.getId(), "IN_TRANSIT", userEmail,
+                        "Order In Transit",
+                        "Your order #" + o.getId() + " is now in transit to your delivery address.");
+                log.info("Order {} - IN_TRANSIT notification sent", o.getId());
+            }
+            case "OUT_FOR_DELIVERY" -> {
+                // 要求: "when they're on the delivery truck"
+                sendEmailNotification(o.getId(), "OUT_FOR_DELIVERY", userEmail,
+                        "Out for Delivery",
+                        "Your order #" + o.getId() + " is on the delivery truck and will arrive soon.");
+                log.info("Order {} - OUT_FOR_DELIVERY notification sent", o.getId());
+            }
             case "DELIVERED" -> {
+                // 要求: "when DeliveryCo claims that the delivery is complete"
                 if (!"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("FULFILLED");
                     orders.save(o);
-                    emailClient.send(o.getId(), "DELIVERED", "customer@example.com",
-                            "Your order is delivered", "Order " + o.getId() + " has been delivered.");
-                    log.info("Order {} -> FULFILLED", o.getId());
                 }
+                sendEmailNotification(o.getId(), "DELIVERED", userEmail,
+                        "Order Delivered",
+                        "Your order #" + o.getId() + " has been successfully delivered. Thank you for your purchase!");
+                log.info("Order {} -> FULFILLED, notification sent", o.getId());
             }
             case "LOST" -> {
+                // 包裹丢失
                 if (!"LOST".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("LOST");
                     orders.save(o);
-                    emailClient.send(o.getId(), "LOST", "customer@example.com",
-                            "Delivery issue", "Order " + o.getId() + " is lost in transit.");
-                    log.info("Order {} -> LOST", o.getId());
                 }
+                sendEmailNotification(o.getId(), "LOST", userEmail,
+                        "Delivery Issue - Package Lost",
+                        "Unfortunately, your order #" + o.getId() + " has been lost in transit. Please contact customer service for assistance.");
+                log.info("Order {} -> LOST, notification sent", o.getId());
             }
-            // 其它阶段（PICKUP/IN_TRANSIT/OUT_FOR_DELIVERY 等）你可选择：
-            // 1) 不改订单主状态，仅记录事件（当前做法）
-            // 2) 如果想展示进度，可在 Order 中新增 progress 字段或建 order_event 表
+            case "REQUESTED" -> {
+                // 配送请求已接收（可选通知）
+                log.info("Order {} - REQUESTED status received", o.getId());
+            }
             default -> {
-                // 仅记录事件，保持现状
+                log.info("Order {} - Status {} received (no notification configured)", o.getId(), status);
             }
         }
+    }
+
+    /**
+     * 发送邮件通知（通过 RabbitMQ）
+     */
+    private void sendEmailNotification(Long orderId, String type, String toEmail, String subject, String body) {
+        EmailNotification emailNotification = new EmailNotification(
+                orderId, type, toEmail, subject, body
+        );
+        messagePublisher.publishEmailNotification(emailNotification);
+        log.info("Published email notification for orderId: {}, type: {}", orderId, type);
+    }
+
+    /**
+     * 获取用户邮箱
+     */
+    private String getUserEmail(Long userId) {
+        return userRepository.findById(userId)
+                .map(User::getEmail)
+                .orElse("customer@example.com");
     }
 }

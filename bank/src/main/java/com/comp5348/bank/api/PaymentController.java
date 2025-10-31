@@ -1,29 +1,32 @@
 package com.comp5348.bank.api;
 
+import com.comp5348.bank.domain.PaymentTxn;
+import com.comp5348.bank.domain.TxStatus;
+import com.comp5348.bank.service.BankService;
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 最小支付/退款模拟：
+ * 支付/退款 API：
  * - 幂等：按照 idempotencyKey 记忆并复用结果
  * - 失败/超时：通过 ?mock=fail 或 ?mock=timeout 触发
+ * - 真实账户：从用户账户转账到商店账户
  */
 @RestController
 @RequestMapping("/api")
 public class PaymentController {
     private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
+    
+    private final BankService bankService;
+    
+    public PaymentController(BankService bankService) {
+        this.bankService = bankService;
+    }
 
-    // 简易幂等存根：idempotencyKey -> 响应
-    private final Map<String, PayResp> payments = new ConcurrentHashMap<>();
-    private final Map<String, PayResp> refunds  = new ConcurrentHashMap<>();
-
-    public record PayReq(Long orderId, String idempotencyKey, BigDecimal amount) {}
+    public record PayReq(Long userId, Long orderId, String idempotencyKey, BigDecimal amount) {}
     public record PayResp(String status, String bankTxId) {}
 
     @PostMapping("/payments")
@@ -32,28 +35,30 @@ public class PaymentController {
         if (req == null || req.idempotencyKey() == null || req.idempotencyKey().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-
-        // 幂等：已有记录直接返回
-        PayResp existed = payments.get(req.idempotencyKey());
-        if (existed != null) {
-            log.info("Replayed payment idemKey={}, resp={}", req.idempotencyKey(), existed);
-            return ResponseEntity.ok(existed);
+        
+        if (req.userId() == null) {
+            log.error("userId is required for payment");
+            return ResponseEntity.badRequest().build();
         }
 
-        // 模拟超时
-        if (Objects.equals("timeout", mock)) {
-            try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
+        try {
+            PaymentTxn txn = bankService.pay(req.userId(), req.orderId(), req.amount(), req.idempotencyKey(), mock);
+            
+            String status = txn.getStatus() == TxStatus.SUCCESS ? "SUCCESS" : "FAILED";
+            PayResp resp = new PayResp(status, txn.getBankTxId());
+            
+            log.info("Payment orderId={} userId={} amount={} result={}", 
+                    req.orderId(), req.userId(), req.amount(), resp.status());
+            return ResponseEntity.ok(resp);
+            
+        } catch (InterruptedException e) {
+            log.error("Payment interrupted: {}", e.getMessage());
+            Thread.currentThread().interrupt();
+            return ResponseEntity.status(408).body(new PayResp("TIMEOUT", null));
+        } catch (Exception e) {
+            log.error("Payment error: {}", e.getMessage(), e);
+            return ResponseEntity.status(500).body(new PayResp("FAILED", null));
         }
-
-        PayResp resp;
-        if (Objects.equals("fail", mock)) {
-            resp = new PayResp("FAILED", null);
-        } else {
-            resp = new PayResp("SUCCESS", "BK-" + req.orderId());
-        }
-        payments.put(req.idempotencyKey(), resp);
-        log.info("Payment orderId={} amount={} result={}", req.orderId(), req.amount(), resp.status());
-        return ResponseEntity.ok(resp);
     }
 
     @PostMapping("/refunds")
@@ -61,17 +66,25 @@ public class PaymentController {
         if (req == null || req.idempotencyKey() == null || req.idempotencyKey().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-
-        // 幂等：已有记录直接返回
-        PayResp existed = refunds.get(req.idempotencyKey());
-        if (existed != null) {
-            log.info("Replayed refund idemKey={}, resp={}", req.idempotencyKey(), existed);
-            return ResponseEntity.ok(existed);
+        
+        if (req.userId() == null) {
+            log.error("userId is required for refund");
+            return ResponseEntity.badRequest().build();
         }
 
-        PayResp resp = new PayResp("REFUNDED", "RF-" + req.orderId());
-        refunds.put(req.idempotencyKey(), resp);
-        log.info("Refund orderId={} amount={} result={}", req.orderId(), req.amount(), resp.status());
-        return ResponseEntity.ok(resp);
+        try {
+            PaymentTxn txn = bankService.refund(req.userId(), req.orderId(), req.amount(), req.idempotencyKey());
+            
+            String status = txn.getStatus() == TxStatus.SUCCESS ? "REFUNDED" : "FAILED";
+            PayResp resp = new PayResp(status, txn.getBankTxId());
+            
+            log.info("Refund orderId={} userId={} amount={} result={}", 
+                    req.orderId(), req.userId(), req.amount(), resp.status());
+            return ResponseEntity.ok(resp);
+            
+        } catch (Exception e) {
+            log.error("Refund error: {}", e.getMessage(), e);
+            return ResponseEntity.status(500).body(new PayResp("FAILED", null));
+        }
     }
 }

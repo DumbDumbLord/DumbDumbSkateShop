@@ -42,3 +42,7 @@ node_modules/
 
 #Data base configuration files ignore
 **/src/main/resources/application.yml
+store/src/main/resources/application.yml
+email/src/main/resources/application.yml
+delivery/src/main/resources/application.yml
+bank/src/main/resources/application.yml

@@ -26,19 +26,20 @@ public class RefundConsumer {
 
     @RabbitListener(queues = RabbitMQConfig.REFUND_REQUEST_QUEUE)
     public void processRefundRequest(RefundRequest refundRequest) {
-        log.info("Processing refund request for orderId: {}, amount: {}", 
-            refundRequest.orderId(), refundRequest.amount());
+        log.info("Processing refund request for orderId: {}, userId: {}, amount: {}", 
+            refundRequest.orderId(), refundRequest.userId(), refundRequest.amount());
         
         try {
             // Process the refund
             var refundTxn = bankService.refund(
+                refundRequest.userId(),
                 refundRequest.orderId(), 
                 refundRequest.amount(), 
                 refundRequest.idempotencyKey()
             );
             
-            log.info("Refund processed successfully for orderId: {}, status: {}", 
-                refundRequest.orderId(), refundTxn.getStatus());
+            log.info("Refund processed successfully for orderId: {}, userId: {}, status: {}", 
+                refundRequest.orderId(), refundRequest.userId(), refundTxn.getStatus());
             
             // Resolve real user email from DB by order id
             String toEmail = userEmailRepository.findEmailByOrderId(refundRequest.orderId())

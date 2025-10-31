@@ -103,8 +103,8 @@ public class OrderService {
         // 4️⃣ 支付
         boolean paid = false;
         try {
-            log.info("Calling bank payment API...");
-            paid = bank.pay(o.getId(), total, idemKey, bankMock);
+            log.info("Calling bank payment API for user {} ...", userId);
+            paid = bank.pay(userId, o.getId(), total, idemKey, bankMock);
             log.info("Bank payment result: {}", paid);
         } catch (Exception e) {
             log.error("Bank payment error: {}", e.getMessage(), e);

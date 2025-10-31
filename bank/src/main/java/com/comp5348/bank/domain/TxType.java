@@ -1,5 +1,7 @@
 package com.comp5348.bank.domain;
 
 public enum TxType {
-    PAYMENT, REFUND
+    PAYMENT,     // 支付
+    REFUND,      // 退款
+    DEPOSIT,     // 存款
 }
