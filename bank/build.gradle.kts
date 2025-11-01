@@ -9,6 +9,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-amqp")
     implementation(project(":common"))
+    
+    // gRPC Client
+    implementation("net.devh:grpc-client-spring-boot-starter:2.14.0.RELEASE")
+    
     runtimeOnly("org.postgresql:postgresql:42.7.3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")

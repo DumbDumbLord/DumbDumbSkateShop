@@ -322,3 +322,5 @@ UPDATE warehouse_stock SET qty = 50;
 
 
 
+
+

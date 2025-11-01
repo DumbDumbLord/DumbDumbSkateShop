@@ -15,8 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import com.comp5348.delivery.repo.OrderStatusRepository;
-import com.comp5348.delivery.repo.OrderInfoRepository;
+import com.comp5348.delivery.client.StoreGrpcClient;
 import com.comp5348.delivery.dto.RefundRequest;
 import com.comp5348.delivery.dto.EmailNotification;
 import com.comp5348.delivery.config.RabbitMQConfig;
@@ -34,30 +33,27 @@ public class DeliveryService {
     private final String callbackUrl;
     private final double lossRate;
     private final Random random = new Random();
-    private final OrderStatusRepository orderStatusRepo;
-    private final OrderInfoRepository orderInfoRepo;
+    private final StoreGrpcClient storeGrpcClient;
     private final RabbitTemplate rabbitTemplate;
 
     public DeliveryService(ShipmentRepository shipments,
-                           ShipmentItemRepository items,
-                           ShipmentEventRepository events,
-                           RestClient http,
-                           @Value("${delivery.callback-url}") String callbackUrl,
-                           @Value("${delivery.loss-rate:0.05}") double lossRate,
-                           OrderStatusRepository orderStatusRepo,
-                           OrderInfoRepository orderInfoRepo,
-                           RabbitTemplate rabbitTemplate) {
+                          ShipmentItemRepository items,
+                          ShipmentEventRepository events,
+                          RestClient http,
+                          @Value("${delivery.callback-url}") String callbackUrl,
+                          @Value("${delivery.loss-rate:0.05}") double lossRate,
+                          StoreGrpcClient storeGrpcClient,
+                          RabbitTemplate rabbitTemplate) {
         this.shipments = shipments; this.items = items; this.events = events;
         this.http = http; this.callbackUrl = callbackUrl; this.lossRate = lossRate;
-        this.orderStatusRepo = orderStatusRepo;
-        this.orderInfoRepo = orderInfoRepo;
+        this.storeGrpcClient = storeGrpcClient;
         this.rabbitTemplate = rabbitTemplate;
     }
 
     @Transactional
     public Shipment createShipment(Long orderId, List<Map<String,Object>> reqItems) {
         // Only allow shipment creation if order is PAID
-        if (!orderStatusRepo.isPaid(orderId)) {
+        if (!storeGrpcClient.isPaid(orderId)) {
             log.warn("Rejecting shipment creation. Order {} is not PAID", orderId);
             throw new IllegalStateException("Order is not PAID");
         }
@@ -90,7 +86,7 @@ public class DeliveryService {
 
         for (Shipment s : inProgress) {
             // Ensure the related order is still PAID before advancing
-            if (!orderStatusRepo.isPaid(s.getOrderId())) {
+            if (!storeGrpcClient.isPaid(s.getOrderId())) {
                 log.warn("Skipping advance for shipment {} because order {} is not PAID", s.getId(), s.getOrderId());
                 continue;
             }
@@ -103,7 +99,7 @@ public class DeliveryService {
                     log.info("Processing delivery loss for shipment {}, order {}", s.getId(), s.getOrderId());
                     
                     // Get order and user info
-                    var orderInfoOpt = orderInfoRepo.findOrderInfo(s.getOrderId());
+                    var orderInfoOpt = storeGrpcClient.getOrderInfo(s.getOrderId());
                     if (orderInfoOpt.isEmpty()) {
                         log.error("Could not find order info for orderId: {}", s.getOrderId());
                         continue;
@@ -159,7 +155,7 @@ public class DeliveryService {
                 recordEvent(s, ShipmentStatus.LOST.name());
                 
                 // Update order status to CANCELLED in database
-                orderStatusRepo.updateOrderStatus(s.getOrderId(), "CANCELLED");
+                storeGrpcClient.updateOrderStatus(s.getOrderId(), "CANCELLED");
                 log.info("Updated order {} status to CANCELLED due to shipment loss", s.getOrderId());
                 
                 break;
@@ -175,7 +171,7 @@ public class DeliveryService {
 
             // Send email notification for shipment status changes
             try {
-                var orderInfoOpt = orderInfoRepo.findOrderInfo(s.getOrderId());
+                var orderInfoOpt = storeGrpcClient.getOrderInfo(s.getOrderId());
                 if (orderInfoOpt.isPresent()) {
                     String userEmail = orderInfoOpt.get().email();
                     var emailContent = EmailMessageTemplate.getShipmentStatusMessage(next.name());

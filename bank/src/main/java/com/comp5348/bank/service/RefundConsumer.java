@@ -1,5 +1,6 @@
 package com.comp5348.bank.service;
 
+import com.comp5348.bank.client.StoreGrpcClient;
 import com.comp5348.bank.config.RabbitMQConfig;
 import com.comp5348.bank.dto.EmailNotification;
 import com.comp5348.bank.dto.RefundRequest;
@@ -9,7 +10,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
-import com.comp5348.bank.repo.UserEmailRepository;
 
 @Service
 public class RefundConsumer {
@@ -17,12 +17,12 @@ public class RefundConsumer {
     
     private final BankService bankService;
     private final RabbitTemplate rabbitTemplate;
-    private final UserEmailRepository userEmailRepository;
+    private final StoreGrpcClient storeGrpcClient;
 
-    public RefundConsumer(BankService bankService, RabbitTemplate rabbitTemplate, UserEmailRepository userEmailRepository) {
+    public RefundConsumer(BankService bankService, RabbitTemplate rabbitTemplate, StoreGrpcClient storeGrpcClient) {
         this.bankService = bankService;
         this.rabbitTemplate = rabbitTemplate;
-        this.userEmailRepository = userEmailRepository;
+        this.storeGrpcClient = storeGrpcClient;
     }
 
     @RabbitListener(queues = RabbitMQConfig.REFUND_REQUEST_QUEUE)
@@ -42,8 +42,8 @@ public class RefundConsumer {
             log.info("Refund processed successfully for orderId: {}, userId: {}, status: {}", 
                 refundRequest.orderId(), refundRequest.userId(), refundTxn.getStatus());
             
-            // Resolve real user email from DB by order id
-            String toEmail = userEmailRepository.findEmailByOrderId(refundRequest.orderId())
+            // Resolve real user email via gRPC
+            String toEmail = storeGrpcClient.getUserEmailByOrderId(refundRequest.orderId())
                     .orElse("customer@example.com");
 
             log.info("To email for orderId {}: {}", refundRequest.orderId(), toEmail);
@@ -70,8 +70,8 @@ public class RefundConsumer {
             log.error("Failed to process refund for orderId: {}, error: {}", 
                 refundRequest.orderId(), e.getMessage(), e);
             
-            // Resolve real user email from DB by order id
-            String toEmailFailed = userEmailRepository.findEmailByOrderId(refundRequest.orderId())
+            // Resolve real user email via gRPC
+            String toEmailFailed = storeGrpcClient.getUserEmailByOrderId(refundRequest.orderId())
                     .orElse("customer@example.com");
 
             // Send failure email notification
