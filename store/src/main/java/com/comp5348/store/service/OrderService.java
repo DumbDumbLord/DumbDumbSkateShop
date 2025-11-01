@@ -51,7 +51,7 @@ public class OrderService {
      * Place a single product order — supports multi-warehouse allocation.
      */
     @Transactional
-    public OrderView placeSingleItem(Long userId, Long productId, int qty, String idemKey, String bankMock) {
+    public OrderView placeSingleItem(Long userId, Long productId, int qty, String idemKey, String bankMock) throws InterruptedException {
         log.info("=== Creating Order (Multi-Warehouse Support) ===");
         log.info("UserId: {}, ProductId: {}, Quantity: {}, IdempotencyKey: {}", userId, productId, qty, idemKey);
 
@@ -70,6 +70,7 @@ public class OrderService {
         // 1️⃣ 智能库存分配（单仓库优先，不足则多仓组合）
         List<WarehouseAllocation> allocations;
         try {
+            Thread.sleep(3000);
             allocations = inventory.reserveStock(productId, qty);
             log.info("✅ Stock allocated from {} warehouse(s)", allocations.size());
         } catch (Exception e) {
