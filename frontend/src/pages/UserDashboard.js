@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { productsAPI, ordersAPI } from '../services/api';
+import { productsAPI, ordersAPI, warehousesAPI } from '../services/api';
 
 function UserDashboard() {
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
+  const [stocks, setStocks] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
@@ -16,6 +17,7 @@ function UserDashboard() {
 
   useEffect(() => {
     loadProducts();
+    loadStocks();
     loadOrders();
   }, []);
 
@@ -25,6 +27,16 @@ function UserDashboard() {
       setProducts(response.data);
     } catch (error) {
       showMessage('error', 'Failed to load products');
+    }
+  };
+
+  const loadStocks = async () => {
+    try {
+      const response = await warehousesAPI.getAllStocks();
+      setStocks(response.data);
+    } catch (error) {
+      console.error('Failed to load stocks:', error);
+      // Don't show error message as stock loading failure shouldn't block the user
     }
   };
 
@@ -127,6 +139,12 @@ function UserDashboard() {
     return ['CREATED', 'PAID'].includes(status);
   };
 
+  const getTotalStock = (productId) => {
+    return stocks
+      .filter(stock => stock.productId === productId)
+      .reduce((total, stock) => total + stock.quantity, 0);
+  };
+
   return (
     <div>
       <div className="header">
@@ -180,11 +198,20 @@ function UserDashboard() {
                   <div>
                     <p><strong>{selectedProduct.name}</strong></p>
                     <p>Price: ${selectedProduct.price}</p>
+                    <p style={{ 
+                      fontSize: '14px', 
+                      color: getTotalStock(selectedProduct.id) > 0 ? '#28a745' : '#dc3545',
+                      fontWeight: 'bold',
+                      marginTop: '4px'
+                    }}>
+                      Available Stock: {getTotalStock(selectedProduct.id)}
+                    </p>
                     <div className="form-group" style={{ marginTop: '12px' }}>
                       <label>Quantity</label>
                       <input
                         type="number"
                         min="1"
+                        max={getTotalStock(selectedProduct.id)}
                         value={quantity}
                         onChange={(e) => setQuantity(parseInt(e.target.value))}
                       />
@@ -206,20 +233,32 @@ function UserDashboard() {
             )}
 
             <div className="grid">
-              {products.map(product => (
-                <div key={product.id} className="product-card">
-                  <div className="sku">SKU: {product.sku}</div>
-                  <h3>{product.name}</h3>
-                  <div className="price">${product.price}</div>
-                  <button 
-                    onClick={() => setSelectedProduct(product)}
-                    className="btn btn-primary"
-                    style={{ width: '100%' }}
-                  >
-                    Select to Order
-                  </button>
-                </div>
-              ))}
+              {products.map(product => {
+                const totalStock = getTotalStock(product.id);
+                return (
+                  <div key={product.id} className="product-card">
+                    <div className="sku">SKU: {product.sku}</div>
+                    <h3>{product.name}</h3>
+                    <div className="price">${product.price}</div>
+                    <div style={{ 
+                      marginTop: '8px', 
+                      fontSize: '14px', 
+                      color: totalStock > 0 ? '#28a745' : '#dc3545',
+                      fontWeight: 'bold'
+                    }}>
+                      Stock: {totalStock > 0 ? `${totalStock} available` : 'Out of stock'}
+                    </div>
+                    <button 
+                      onClick={() => setSelectedProduct(product)}
+                      className="btn btn-primary"
+                      style={{ width: '100%', marginTop: '8px' }}
+                      disabled={totalStock === 0}
+                    >
+                      {totalStock > 0 ? 'Select to Order' : 'Out of Stock'}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             {products.length === 0 && (
