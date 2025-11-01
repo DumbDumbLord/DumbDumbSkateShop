@@ -3,9 +3,9 @@ server:
 
 grpc:
   client:
-    storeservice:
+    emailservice:
       negotiationType: plaintext
-      address: static://localhost:9090
+      address: static://localhost:9091
   server:
     security:
       enabled: false
@@ -13,9 +13,9 @@ grpc:
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/DumbDumbSkateshop
-    username: postgres
-    password: cqy12345  
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:DumbDumbSkateshop}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:5348}
 
   jpa:
     defer-datasource-initialization: true
@@ -24,6 +24,13 @@ spring:
     show-sql: true
     properties:
       hibernate.default_schema: delivery
+
+  rabbitmq:
+    host: ${MQ_HOST:localhost}
+    port: ${MQ_PORT:5672}
+    username: ${MQ_USER:guest}
+    password: ${MQ_PASS:guest}
+    virtual-host: /
 
 delivery:
   callback-url: http://localhost:8080/api/webhooks/delivery

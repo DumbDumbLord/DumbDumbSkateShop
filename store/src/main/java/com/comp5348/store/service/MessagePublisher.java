@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class MessagePublisher {
     private static final Logger log = LoggerFactory.getLogger(MessagePublisher.class);
-    
+
     private final RabbitTemplate rabbitTemplate;
 
     public MessagePublisher(RabbitTemplate rabbitTemplate) {
@@ -28,7 +28,7 @@ public class MessagePublisher {
             );
             log.info("Published refund request for orderId: {}", refundRequest.orderId());
         } catch (Exception e) {
-            log.error("Failed to publish refund request for orderId: {}, error: {}", 
+            log.error("Failed to publish refund request for orderId: {}, error: {}",
                 refundRequest.orderId(), e.getMessage(), e);
             throw new RuntimeException("Failed to publish refund request", e);
         }
@@ -41,10 +41,10 @@ public class MessagePublisher {
                 "email.notification",
                 emailNotification
             );
-            log.info("Published email notification for orderId: {}, type: {}", 
+            log.info("Published email notification for orderId: {}, type: {}",
                 emailNotification.orderId(), emailNotification.type());
         } catch (Exception e) {
-            log.error("Failed to publish email notification for orderId: {}, error: {}", 
+            log.error("Failed to publish email notification for orderId: {}, error: {}",
                 emailNotification.orderId(), e.getMessage(), e);
             throw new RuntimeException("Failed to publish email notification", e);
         }
@@ -59,7 +59,7 @@ public class MessagePublisher {
             );
             log.info("Published delivery request for orderId: {}", deliveryRequest.orderId());
         } catch (Exception e) {
-            log.error("Failed to publish delivery request for orderId: {}, error: {}", 
+            log.error("Failed to publish delivery request for orderId: {}, error: {}",
                 deliveryRequest.orderId(), e.getMessage(), e);
             throw new RuntimeException("Failed to publish delivery request", e);
         }

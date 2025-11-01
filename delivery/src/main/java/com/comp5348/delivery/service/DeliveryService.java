@@ -15,13 +15,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import com.comp5348.delivery.client.StoreGrpcClient;
+import com.comp5348.delivery.client.EmailGrpcClient;
 import com.comp5348.delivery.client.StoreRestClient;
-import com.comp5348.delivery.dto.RefundRequest;
-import com.comp5348.delivery.dto.EmailNotification;
-import com.comp5348.delivery.config.RabbitMQConfig;
-import com.comp5348.common.util.EmailMessageTemplate;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
@@ -35,10 +30,8 @@ public class DeliveryService {
     private final String callbackUrl;
     private final double lossRate;
     private final Random random = new Random();
-    private final StoreGrpcClient storeGrpcClient;
+    private final EmailGrpcClient emailGrpcClient;
     private final StoreRestClient storeRestClient;
-    private final RabbitTemplate rabbitTemplate;
-    private final boolean useRest;
 
     public DeliveryService(ShipmentRepository shipments,
                           ShipmentItemRepository items,
@@ -46,31 +39,21 @@ public class DeliveryService {
                           RestClient http,
                           @Value("${delivery.callback-url}") String callbackUrl,
                           @Value("${delivery.loss-rate:0.05}") double lossRate,
-                          @Value("${delivery.use-rest-client:true}") boolean useRest,
-                          @Autowired(required = false) StoreGrpcClient storeGrpcClient,
-                          StoreRestClient storeRestClient,
-                          RabbitTemplate rabbitTemplate) {
+                          @Autowired(required = false) EmailGrpcClient emailGrpcClient,
+                          StoreRestClient storeRestClient) {
         this.shipments = shipments; this.items = items; this.events = events;
         this.http = http; this.callbackUrl = callbackUrl; this.lossRate = lossRate;
-        this.storeGrpcClient = storeGrpcClient;
+        this.emailGrpcClient = emailGrpcClient;
         this.storeRestClient = storeRestClient;
-        this.rabbitTemplate = rabbitTemplate;
-        this.useRest = useRest;
-        
-        if (useRest) {
-            log.info("✅ DeliveryService configured to use REST API client");
-        } else {
-            log.info("✅ DeliveryService configured to use gRPC client");
-        }
+
+        log.info("✅ DeliveryService configured with EmailGrpcClient and StoreRestClient");
     }
 
     @Transactional
     public Shipment createShipment(Long orderId, List<Map<String,Object>> reqItems) {
         // Only allow shipment creation if order is PAID
-        boolean isPaid = useRest ? 
-            storeRestClient.isPaid(orderId) : 
-            (storeGrpcClient != null && storeGrpcClient.isPaid(orderId));
-            
+        boolean isPaid = storeRestClient.isPaid(orderId);
+
         if (!isPaid) {
             log.warn("Rejecting shipment creation. Order {} is not PAID. Discarding delivery request.", orderId);
             // Return null to indicate rejection without triggering retry
@@ -81,8 +64,6 @@ public class DeliveryService {
         s.setOrderId(orderId);
         s.setStatus(ShipmentStatus.REQUESTED);
         shipments.save(s);
-
-        // check
 
         for (Map<String,Object> it : reqItems) {
             ShipmentItem si = new ShipmentItem();
@@ -105,79 +86,51 @@ public class DeliveryService {
                         ShipmentStatus.IN_TRANSIT, ShipmentStatus.OUT_FOR_DELIVERY));
 
         for (Shipment s : inProgress) {
-            // Ensure the related order is still PAID before advancing
-            if (!storeGrpcClient.isPaid(s.getOrderId())) {
-                log.warn("Skipping advance for shipment {} because order {} is not PAID", s.getId(), s.getOrderId());
-                continue;
-            }
+            // Skip checking order status - just proceed with shipment status changes
+
             // 模拟丢包：本轮跳过一次回调/推进
             if (random.nextDouble() < lossRate) {
                 log.error("Simulated loss for shipment {} (no callback this tick)", s.getId());
-                
-                // Handle delivery loss: refund and notify customer
+
+                // Handle delivery loss: refund and notify customer via Email gRPC service
                 try {
                     log.info("Processing delivery loss for shipment {}, order {}", s.getId(), s.getOrderId());
-                    
-                    // Get order and user info
-                    var orderInfoOpt = storeGrpcClient.getOrderInfo(s.getOrderId());
+
+                    // Get order and user info from Store REST API
+                    var orderInfoOpt = storeRestClient.getOrderInfo(s.getOrderId());
                     if (orderInfoOpt.isEmpty()) {
                         log.error("Could not find order info for orderId: {}", s.getOrderId());
                         continue;
                     }
-                    
+
                     var orderInfo = orderInfoOpt.get();
-                    String userEmail = orderInfo.email();
-                    
-                    // Log user email
-                    log.info("User email for refund notification: {}", userEmail);
-                    
-                    // Publish refund request
-                    String refundIdemKey = "delivery-loss-refund-" + s.getOrderId();
-                    RefundRequest refundRequest = new RefundRequest(
+
+                    // Send delivery loss notification via Email gRPC service
+                    // Email service will handle: sending email + callback to Store + refund request
+                    boolean success = emailGrpcClient.sendDeliveryLossNotification(
                         s.getOrderId(),
-                        orderInfo.totalAmount(),
-                        refundIdemKey,
-                        orderInfo.userId()
+                        s.getId(),
+                        orderInfo.userId(),
+                        orderInfo.email(),
+                        orderInfo.totalAmount().toString()
                     );
-                    
-                    rabbitTemplate.convertAndSend(
-                        RabbitMQConfig.ORDER_EXCHANGE,
-                        "refund.request",
-                        refundRequest
-                    );
-                    log.info("Published refund request for orderId: {}, amount: {}", s.getOrderId(), orderInfo.totalAmount());
-                    
-                    // Publish email notification
-                    var emailContent = EmailMessageTemplate.getOrderStatusMessage("PACKAGE_MISSING");
-                    EmailNotification emailNotification = new EmailNotification(
-                        s.getOrderId(),
-                        "PACKAGE_MISSING",
-                        userEmail,
-                        emailContent.subject(),
-                        emailContent.body()
-                    );
-                    
-                    rabbitTemplate.convertAndSend(
-                        RabbitMQConfig.ORDER_EXCHANGE,
-                        "email.notification",
-                        emailNotification
-                    );
-                    log.info("Published email notification for package missing, orderId: {}", s.getOrderId());
-                    
+
+                    if (success) {
+                        log.info("Delivery loss notification sent successfully for orderId: {}", s.getOrderId());
+                    } else {
+                        log.warn("Failed to send delivery loss notification for orderId: {}", s.getOrderId());
+                    }
+
                 } catch (Exception e) {
                     log.error("Failed to process delivery loss for shipment {}: {}", s.getId(), e.getMessage(), e);
                 }
-                
+
                 // Update shipment status to LOST
                 s.setStatus(ShipmentStatus.LOST);
                 s.setUpdatedAt(Instant.now());
                 shipments.save(s);
                 recordEvent(s, ShipmentStatus.LOST.name());
-                
-                // Update order status to CANCELLED in database
-                storeGrpcClient.updateOrderStatus(s.getOrderId(), "CANCELLED");
-                log.info("Updated order {} status to CANCELLED due to shipment loss", s.getOrderId());
-                
+
                 break;
             }
 
@@ -189,44 +142,32 @@ public class DeliveryService {
             shipments.save(s);
             recordEvent(s, next.name());
 
-            // Send email notification for shipment status changes
+            // Send email notification for shipment status changes via Email gRPC service
             try {
-                var orderInfoOpt = storeGrpcClient.getOrderInfo(s.getOrderId());
+                // Get user email from Store REST API
+                var orderInfoOpt = storeRestClient.getOrderInfo(s.getOrderId());
                 if (orderInfoOpt.isPresent()) {
                     String userEmail = orderInfoOpt.get().email();
-                    var emailContent = EmailMessageTemplate.getShipmentStatusMessage(next.name());
-                    EmailNotification emailNotification = new EmailNotification(
+
+                    // Send shipment notification via Email gRPC service
+                    // Email service will handle: sending email + callback to Store
+                    boolean success = emailGrpcClient.sendShipmentNotification(
                         s.getOrderId(),
+                        s.getId(),
                         next.name(),
-                        userEmail,
-                        emailContent.subject(),
-                        emailContent.body()
+                        userEmail
                     );
-                    
-                    rabbitTemplate.convertAndSend(
-                        RabbitMQConfig.ORDER_EXCHANGE,
-                        "email.notification",
-                        emailNotification
-                    );
-                    log.info("Published email notification for shipment status {} to orderId: {}", next, s.getOrderId());
+
+                    if (success) {
+                        log.info("Shipment notification sent successfully for shipment {} status {}", s.getId(), next);
+                    } else {
+                        log.warn("Failed to send shipment notification for shipment {}", s.getId());
+                    }
+                } else {
+                    log.warn("Could not find order info for notification, orderId: {}", s.getOrderId());
                 }
             } catch (Exception e) {
-                log.error("Failed to publish email notification for shipment {}: {}", s.getId(), e.getMessage());
-            }
-
-            // 回调 Store
-            try {
-                http.post().uri(callbackUrl)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of(
-                                "shipmentId", s.getId(),
-                                "orderId", s.getOrderId(),
-                                "newStatus", next.name(),
-                                "eventTime", Instant.now().toString()))
-                        .retrieve().toBodilessEntity();
-                log.info("Callback sent to Store for shipment {} status {}", s.getId(), next);
-            } catch (Exception e) {
-                log.error("Callback failed for shipment {}: {}", s.getId(), e.getMessage());
+                log.error("Failed to send email notification for shipment {}: {}", s.getId(), e.getMessage());
             }
         }
     }
