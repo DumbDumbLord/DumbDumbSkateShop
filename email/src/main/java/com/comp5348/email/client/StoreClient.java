@@ -62,6 +62,39 @@ public class StoreClient {
     }
 
     /**
+     * Get order status from Store service
+     */
+    public String getOrderStatus(Long orderId) {
+        try {
+            String url = storeBaseUrl + "/api/internal/orders/" + orderId + "/status";
+            
+            @SuppressWarnings("unchecked")
+            Map<String, Object> response = restTemplate.getForObject(url, Map.class);
+            
+            if (response != null && Boolean.TRUE.equals(response.get("found"))) {
+                String status = (String) response.get("status");
+                log.info("Order {} status: {}", orderId, status);
+                return status;
+            }
+            
+            log.warn("Order {} not found or status unavailable", orderId);
+            return null;
+            
+        } catch (Exception e) {
+            log.error("Failed to get order status for order {}: {}", orderId, e.getMessage());
+            return null;
+        }
+    }
+    
+    /**
+     * Check if order is cancelled
+     */
+    public boolean isOrderCancelled(Long orderId) {
+        String status = getOrderStatus(orderId);
+        return status != null && "CANCELLED".equalsIgnoreCase(status);
+    }
+    
+    /**
      * Request refund from Store service
      */
     public boolean requestRefund(Long orderId, BigDecimal amount, Long userId) {

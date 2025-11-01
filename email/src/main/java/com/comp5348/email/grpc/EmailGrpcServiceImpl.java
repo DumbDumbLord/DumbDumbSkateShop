@@ -33,6 +33,21 @@ public class EmailGrpcServiceImpl extends EmailServiceGrpc.EmailServiceImplBase 
                 request.getOrderId(), request.getShipmentId(), request.getStatus());
 
         try {
+            // Check if order is cancelled before sending any notification
+            boolean isOrderCancelled = storeClient.isOrderCancelled(request.getOrderId());
+            if (isOrderCancelled) {
+                log.info("Order {} is CANCELLED, skipping shipment notification for status {}", 
+                        request.getOrderId(), request.getStatus());
+                responseObserver.onNext(
+                    EmailServiceOuterClass.SendShipmentNotificationResponse.newBuilder()
+                        .setSuccess(false)
+                        .setMessage("Order is cancelled, notification skipped")
+                        .build()
+                );
+                responseObserver.onCompleted();
+                return;
+            }
+
             // Get email template for shipment status
             var emailContent = EmailMessageTemplate.getShipmentStatusMessage(request.getStatus());
 
@@ -44,6 +59,20 @@ public class EmailGrpcServiceImpl extends EmailServiceGrpc.EmailServiceImplBase 
                 emailContent.subject(),
                 emailContent.body()
             );
+
+            // Double check order status before sending callback (order might have been cancelled just now)
+            isOrderCancelled = storeClient.isOrderCancelled(request.getOrderId());
+            if (isOrderCancelled) {
+                log.info("Order {} was cancelled after email was sent, skipping callback", request.getOrderId());
+                responseObserver.onNext(
+                    EmailServiceOuterClass.SendShipmentNotificationResponse.newBuilder()
+                        .setSuccess(false)
+                        .setMessage("Order cancelled, callback skipped")
+                        .build()
+                );
+                responseObserver.onCompleted();
+                return;
+            }
 
             // Send callback to Store service to update order status
             boolean callbackSuccess = storeClient.sendDeliveryCallback(

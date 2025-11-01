@@ -2,7 +2,6 @@ package com.comp5348.store.service;
 
 import com.comp5348.common.util.EmailMessageTemplate;
 import com.comp5348.store.dto.DeliveryWebhookPayload;
-import com.comp5348.store.dto.EmailNotification;
 import com.comp5348.store.dto.RefundRequest;
 import com.comp5348.store.model.DeliveryEvent;
 import com.comp5348.store.model.Order;
@@ -25,13 +24,16 @@ public class DeliveryWebhookService {
     private final OrderRepository orders;
     private final MessagePublisher messagePublisher;
     private final UserRepository userRepository;
+    private final WebSocketNotificationService webSocketNotificationService;
 
     public DeliveryWebhookService(DeliveryEventRepository events, OrderRepository orders,
-                                  MessagePublisher messagePublisher, UserRepository userRepository) {
+                                  MessagePublisher messagePublisher, UserRepository userRepository,
+                                  WebSocketNotificationService webSocketNotificationService) {
         this.events = events;
         this.orders = orders;
         this.messagePublisher = messagePublisher;
         this.userRepository = userRepository;
+        this.webSocketNotificationService = webSocketNotificationService;
     }
 
     @Transactional
@@ -44,23 +46,39 @@ public class DeliveryWebhookService {
             return;
         }
 
-        // 入库事件
-        DeliveryEvent ev = new DeliveryEvent(p.shipmentId(), p.orderId(), status, p.eventTime());
-        events.save(ev);
-
-        // 获取订单信息
+        // 获取订单信息（在保存事件之前先检查订单状态）
         Order o = orders.findById(p.orderId()).orElse(null);
         if (o == null) {
             log.warn("Order not found for delivery callback: orderId={}", p.orderId());
             return;
         }
 
+        // Skip notifications for cancelled orders (check early to avoid saving events)
+        if ("CANCELLED".equalsIgnoreCase(o.getStatus())) {
+            log.info("Order {} is CANCELLED, skipping delivery callback and notification for status {}", o.getId(), status);
+            // Still save the event for tracking, but don't process notification
+            DeliveryEvent ev = new DeliveryEvent(p.shipmentId(), p.orderId(), status, p.eventTime());
+            events.save(ev);
+            return;
+        }
+
+        // 入库事件
+        DeliveryEvent ev = new DeliveryEvent(p.shipmentId(), p.orderId(), status, p.eventTime());
+        events.save(ev);
+
         // 获取用户邮箱
         String userEmail = getUserEmail(o.getUserId());
 
         // 根据配送状态发送邮件通知
+        // Note: Re-check order status before sending each notification to ensure order wasn't cancelled
         switch (status) {
             case "PICKUP" -> {
+                // Double check order is still not cancelled
+                o = orders.findById(o.getId()).orElse(o);
+                if ("CANCELLED".equalsIgnoreCase(o.getStatus())) {
+                    log.info("Order {} was cancelled, skipping PICKUP notification", o.getId());
+                    return;
+                }
                 // 要求: "when DeliveryCo has picked up the goods (and they're now in their depot)"
                 var emailContent = EmailMessageTemplate.getShipmentStatusMessage("PICKUP");
                 sendEmailNotification(o.getId(), "PICKUP", userEmail,
@@ -69,6 +87,18 @@ public class DeliveryWebhookService {
                 log.info("Order {} - PICKUP notification sent", o.getId());
             }
             case "IN_TRANSIT" -> {
+                // Double check order is still not cancelled
+                o = orders.findById(o.getId()).orElse(o);
+                if ("CANCELLED".equalsIgnoreCase(o.getStatus())) {
+                    log.info("Order {} was cancelled, skipping IN_TRANSIT notification", o.getId());
+                    return;
+                }
+                // Update order status to DELIVERING when shipment is in transit
+                if (!"DELIVERING".equalsIgnoreCase(o.getStatus()) && !"FULFILLED".equalsIgnoreCase(o.getStatus())) {
+                    o.setStatus("DELIVERING");
+                    orders.save(o);
+                    log.info("Order {} -> DELIVERING (IN_TRANSIT)", o.getId());
+                }
                 // 要求: "when they're on the delivery truck"
                 var emailContent = EmailMessageTemplate.getShipmentStatusMessage("IN_TRANSIT");
                 sendEmailNotification(o.getId(), "IN_TRANSIT", userEmail,
@@ -77,7 +107,19 @@ public class DeliveryWebhookService {
                 log.info("Order {} - IN_TRANSIT notification sent", o.getId());
             }
             case "OUT_FOR_DELIVERY" -> {
+                // Double check order is still not cancelled
+                o = orders.findById(o.getId()).orElse(o);
+                if ("CANCELLED".equalsIgnoreCase(o.getStatus())) {
+                    log.info("Order {} was cancelled, skipping OUT_FOR_DELIVERY notification", o.getId());
+                    return;
+                }
                 // 要求: "when they're on the delivery truck"
+                // Update order status to DELIVERING
+                if (!"DELIVERING".equalsIgnoreCase(o.getStatus()) && !"FULFILLED".equalsIgnoreCase(o.getStatus())) {
+                    o.setStatus("DELIVERING");
+                    orders.save(o);
+                    log.info("Order {} -> DELIVERING", o.getId());
+                }
                 var emailContent = EmailMessageTemplate.getShipmentStatusMessage("OUT_FOR_DELIVERY");
                 sendEmailNotification(o.getId(), "OUT_FOR_DELIVERY", userEmail,
                         emailContent.subject(),
@@ -85,6 +127,12 @@ public class DeliveryWebhookService {
                 log.info("Order {} - OUT_FOR_DELIVERY notification sent", o.getId());
             }
             case "DELIVERED" -> {
+                // Double check order is still not cancelled
+                o = orders.findById(o.getId()).orElse(o);
+                if ("CANCELLED".equalsIgnoreCase(o.getStatus())) {
+                    log.info("Order {} was cancelled, skipping DELIVERED notification", o.getId());
+                    return;
+                }
                 // 要求: "when DeliveryCo claims that the delivery is complete"
                 if (!"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("FULFILLED");
@@ -139,13 +187,27 @@ public class DeliveryWebhookService {
 
     /**
      * 发送邮件通知（通过 RabbitMQ）
+     * 注意：对于配送状态通知（PICKUP, IN_TRANSIT等），Email服务已经在gRPC调用时发送了邮件，
+     * 所以这里只发送WebSocket通知，不再重复发送邮件通知到RabbitMQ
      */
     private void sendEmailNotification(Long orderId, String type, String toEmail, String subject, String body) {
-        EmailNotification emailNotification = new EmailNotification(
-                orderId, type, toEmail, subject, body
-        );
-        messagePublisher.publishEmailNotification(emailNotification);
-        log.info("Published email notification for orderId: {}, type: {}", orderId, type);
+        // Final check: verify order is not cancelled before sending notification
+        try {
+            var orderOpt = orders.findById(orderId);
+            if (orderOpt.isPresent()) {
+                Order order = orderOpt.get();
+                if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
+                    log.info("Order {} is CANCELLED, skipping WebSocket notification for type {}", orderId, type);
+                    return;
+                }
+                Long userId = order.getUserId();
+                // 直接发送WebSocket通知，不通过MessagePublisher（避免重复邮件）
+                webSocketNotificationService.sendNotificationToUser(userId, type, subject, body, orderId);
+                log.info("WebSocket notification sent for orderId: {}, type: {} (email already sent by Email service)", orderId, type);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to send WebSocket notification for orderId: {}, error: {}", orderId, e.getMessage());
+        }
     }
 
     /**

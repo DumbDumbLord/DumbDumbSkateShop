@@ -86,7 +86,12 @@ public class DeliveryService {
                         ShipmentStatus.IN_TRANSIT, ShipmentStatus.OUT_FOR_DELIVERY));
 
         for (Shipment s : inProgress) {
-            // Skip checking order status - just proceed with shipment status changes
+            // Check if order is cancelled before doing anything
+            boolean isOrderCancelled = storeRestClient.isOrderCancelled(s.getOrderId());
+            if (isOrderCancelled) {
+                log.info("Order {} is cancelled, skipping shipment {} processing", s.getOrderId(), s.getId());
+                continue;
+            }
 
             // 模拟丢包：本轮跳过一次回调/推进
             if (random.nextDouble() < lossRate) {
@@ -137,6 +142,15 @@ public class DeliveryService {
             ShipmentStatus next = s.getStatus().next();
             if (next == s.getStatus()) continue;
 
+            // Re-check order status (order might have been cancelled between the check at loop start and here)
+            isOrderCancelled = storeRestClient.isOrderCancelled(s.getOrderId());
+            if (isOrderCancelled) {
+                log.info("Order {} is cancelled, stopping shipment {} progression at status {}", 
+                        s.getOrderId(), s.getId(), s.getStatus());
+                // Stop progression for cancelled orders - don't send notifications
+                continue;
+            }
+
             s.setStatus(next);
             s.setUpdatedAt(Instant.now());
             shipments.save(s);
@@ -147,6 +161,14 @@ public class DeliveryService {
                 // Get user email from Store REST API
                 var orderInfoOpt = storeRestClient.getOrderInfo(s.getOrderId());
                 if (orderInfoOpt.isPresent()) {
+                    // Final check: order might have been cancelled just before sending notification
+                    boolean stillCancelled = storeRestClient.isOrderCancelled(s.getOrderId());
+                    if (stillCancelled) {
+                        log.info("Order {} is cancelled, skipping notification for shipment {} status {}", 
+                                s.getOrderId(), s.getId(), next);
+                        continue;
+                    }
+
                     String userEmail = orderInfoOpt.get().email();
 
                     // Send shipment notification via Email gRPC service

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { productsAPI, ordersAPI, warehousesAPI } from '../services/api';
 import websocketService from '../services/websocket';
 import NotificationModal from '../components/NotificationModal';
+import NotificationBell from '../components/NotificationBell';
 
 function UserDashboard() {
   const [activeTab, setActiveTab] = useState('products');
@@ -15,32 +16,123 @@ function UserDashboard() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [notification, setNotification] = useState(null);
+  const [notifications, setNotifications] = useState(() => {
+    // Try to load from localStorage on initial mount
+    try {
+      const userStr = localStorage.getItem('user');
+      if (userStr) {
+        const user = JSON.parse(userStr);
+        if (user && user.userId) {
+          const saved = localStorage.getItem(`notifications_${user.userId}`);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            return Array.isArray(parsed) ? parsed : [];
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load notifications from localStorage on init:', e);
+    }
+    return [];
+  });
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+
+  // Load notifications from localStorage when user changes
+  useEffect(() => {
+    if (user && user.userId) {
+      try {
+        const saved = localStorage.getItem(`notifications_${user.userId}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          const loadedNotifications = Array.isArray(parsed) ? parsed : [];
+          // Only update if different to avoid unnecessary re-renders
+          setNotifications(prev => {
+            if (JSON.stringify(prev) !== JSON.stringify(loadedNotifications)) {
+              return loadedNotifications;
+            }
+            return prev;
+          });
+        } else {
+          setNotifications([]);
+        }
+      } catch (e) {
+        console.error('Failed to load notifications from localStorage:', e);
+        setNotifications([]);
+      }
+    } else {
+      setNotifications([]);
+    }
+  }, [user]);
+
+  // Save notifications to localStorage whenever they change
+  useEffect(() => {
+    if (user && user.userId) {
+      try {
+        localStorage.setItem(`notifications_${user.userId}`, JSON.stringify(notifications));
+      } catch (e) {
+        console.error('Failed to save notifications to localStorage:', e);
+      }
+    }
+  }, [notifications, user]);
 
   useEffect(() => {
     loadProducts();
     loadStocks();
     loadOrders();
+  }, []);
 
+  useEffect(() => {
     // Setup WebSocket connection
     if (user && user.userId) {
       websocketService.connect(
         user.userId,
         (data) => {
-          // Handle incoming notification
+          // Handle incoming notification - show popup and add to list
           setNotification(data);
+          
+          // Add to notifications list (use functional update to ensure we don't overwrite)
+          const newNotification = {
+            id: Date.now() + Math.random(),
+            orderId: data.orderId,
+            status: data.status,
+            subject: data.subject,
+            body: data.body,
+            timestamp: new Date().toISOString(),
+            read: false
+          };
+          setNotifications(prev => {
+            // Check if notification already exists (avoid duplicates)
+            const exists = prev.some(n => 
+              n.orderId === data.orderId && 
+              n.status === data.status && 
+              Math.abs(new Date(n.timestamp).getTime() - new Date(newNotification.timestamp).getTime()) < 1000
+            );
+            if (exists) {
+              return prev;
+            }
+            return [newNotification, ...prev];
+          });
+          
+          // If this is an order status notification, refresh orders list
+          const statusTypes = ['PAID', 'DELIVERED', 'FULFILLED', 'CANCELLED', 'REFUNDED', 'PACKAGE_MISSING', 'LOST', 'OUT_FOR_DELIVERY'];
+          if (data.status && statusTypes.includes(data.status.toUpperCase())) {
+            // Delay slightly to ensure backend has updated
+            setTimeout(() => {
+              loadOrders();
+            }, 800);
+          }
         },
         (error) => {
           console.error('WebSocket error:', error);
         }
       );
-    }
 
-    // Cleanup on unmount
-    return () => {
-      websocketService.disconnect();
-    };
+      // Cleanup on unmount or user change
+      return () => {
+        websocketService.disconnect();
+      };
+    }
   }, [user]);
 
   const loadProducts = async () => {
@@ -105,8 +197,8 @@ function UserDashboard() {
       setSelectedProduct(null);
       setQuantity(1);
       
-      // 重新加载订单列表
-      await loadOrders();
+      // 重新加载订单列表和库存（下单后库存会减少）
+      await Promise.all([loadOrders(), loadStocks()]);
     } catch (error) {
       console.error('Failed to place order:', error);
       if (error.code === 'ERR_NETWORK' || !error.response) {
@@ -132,7 +224,8 @@ function UserDashboard() {
     try {
       await ordersAPI.cancel(orderId);
       showMessage('success', 'Order cancelled successfully!');
-      loadOrders();
+      // 取消订单后刷新订单列表和库存（库存会恢复）
+      await Promise.all([loadOrders(), loadStocks()]);
     } catch (error) {
       showMessage('error', error.response?.data?.message || 'Failed to cancel order');
     } finally {
@@ -144,6 +237,7 @@ function UserDashboard() {
     const statusMap = {
       'CREATED': 'status-created',
       'PAID': 'status-paid',
+      'DELIVERING': 'status-paid', // Map DELIVERING to PAID style (blue)
       'FULFILLED': 'status-fulfilled',
       'CANCELLED': 'status-cancelled',
       'FAILED': 'status-failed',
@@ -158,13 +252,30 @@ function UserDashboard() {
   };
 
   const canCancelOrder = (status) => {
-    return ['CREATED', 'PAID'].includes(status);
+    return ['CREATED', 'PAID', 'DELIVERING'].includes(status);
   };
 
   const getTotalStock = (productId) => {
     return stocks
       .filter(stock => stock.productId === productId)
       .reduce((total, stock) => total + stock.quantity, 0);
+  };
+
+  const handleMarkNotificationAsRead = (notificationId) => {
+    setNotifications(prev =>
+      prev.map(n => n.id === notificationId ? { ...n, read: true } : n)
+    );
+  };
+
+  const handleClearAllNotifications = () => {
+    setNotifications([]);
+    if (user && user.userId) {
+      try {
+        localStorage.removeItem(`notifications_${user.userId}`);
+      } catch (e) {
+        console.error('Failed to clear notifications from localStorage:', e);
+      }
+    }
   };
 
   return (
@@ -178,10 +289,15 @@ function UserDashboard() {
       
       <div className="header">
         <h1>🛹 DumbDumb Skateshop</h1>
-        <div className="flex">
+        <div className="flex" style={{ alignItems: 'center' }}>
           <span style={{ marginRight: '16px', color: '#6c757d' }}>
             Welcome, <strong>{user.username}</strong>
           </span>
+          <NotificationBell
+            notifications={notifications}
+            onMarkAsRead={handleMarkNotificationAsRead}
+            onClearAll={handleClearAllNotifications}
+          />
           <button onClick={handleLogout} className="btn btn-secondary">
             Logout
           </button>

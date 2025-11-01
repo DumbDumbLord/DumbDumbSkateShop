@@ -71,6 +71,13 @@ public class StoreRestClient {
     }
     
     /**
+     * 检查订单是否已取消
+     */
+    public boolean isOrderCancelled(Long orderId) {
+        return getOrderStatus(orderId).map(status -> "CANCELLED".equalsIgnoreCase(status)).orElse(false);
+    }
+    
+    /**
      * 获取订单信息（userId, totalAmount, email）
      */
     public Optional<OrderInfo> getOrderInfo(Long orderId) {
