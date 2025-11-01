@@ -1,4 +1,3 @@
-// service/OrderService.java
 package com.comp5348.store.service;
 
 import com.comp5348.store.dto.EmailNotification;
@@ -62,15 +61,15 @@ public class OrderService {
             return toView(existed.get());
         }
 
-        var product = products.findById(productId).orElseThrow(
-                () -> new IllegalArgumentException("Product not found: " + productId)
-        );
+        var product = products.findById(productId)
+                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
+
         log.info("Product found: {} - {}", product.getId(), product.getName());
 
-        // 1️⃣ 智能库存分配（单仓库优先，不足则多仓组合）
+        // 1️⃣ 智能库存分配
         List<WarehouseAllocation> allocations;
         try {
-            Thread.sleep(3000);
+            Thread.sleep(3000); // 模拟业务延迟
             allocations = inventory.reserveStock(productId, qty);
             log.info("✅ Stock allocated from {} warehouse(s)", allocations.size());
         } catch (Exception e) {
@@ -102,7 +101,7 @@ public class OrderService {
                     allocation.quantity(), allocation.warehouseName(), allocation.warehouseStockId());
         }
 
-        // 4️⃣ 支付
+        // 4️⃣ 调用银行支付
         boolean paid = false;
         try {
             log.info("Calling bank payment API for user {} ...", userId);
@@ -125,14 +124,17 @@ public class OrderService {
                     o.getId(), "FAILED", userEmail, emailContent.subject(), emailContent.body()
             );
             messagePublisher.publishEmailNotification(emailNotification);
+
+            log.info("Order {} marked as FAILED and notification sent.", o.getId());
             return new OrderView(o.getId(), o.getStatus(), o.getTotalAmount(), allocations);
         }
 
+        // 5️⃣ 支付成功 → 更新状态为 PAID
         o.setStatus("PAID");
         orders.save(o);
-        log.info("Order status updated to PAID");
+        log.info("✅ Order {} status updated to PAID", o.getId());
 
-        // 邮件通知
+        // 6️⃣ 邮件通知用户
         String userEmail = getUserEmail(userId);
         var emailContent = EmailMessageTemplate.getOrderStatusMessage("PAID");
         EmailNotification emailNotification = new EmailNotification(
@@ -140,16 +142,19 @@ public class OrderService {
         );
         messagePublisher.publishEmailNotification(emailNotification);
 
-        // 5️⃣ 创建多仓库发货任务
-        try {
-            log.info("Creating multi-warehouse shipment from {} warehouse(s)", allocations.size());
-            delivery.createMultiWarehouseShipment(o.getId(), allocations, productId);
-            log.info("✅ Multi-warehouse shipment created successfully");
-            for (WarehouseAllocation allocation : allocations) {
-                log.info("  - Warehouse: {} ({} units)", allocation.warehouseName(), allocation.quantity());
+        // 7️⃣ 发货任务（仅限订单已付款）
+        if ("PAID".equals(o.getStatus())) {
+            try {
+                log.info("Creating multi-warehouse shipment for PAID order {} ({} warehouse(s))",
+                        o.getId(), allocations.size());
+                delivery.createMultiWarehouseShipment(o.getId(), allocations, productId);
+                log.info("✅ Multi-warehouse shipment created successfully for order {}", o.getId());
+            } catch (Exception e) {
+                log.error("❌ Failed to create multi-warehouse shipment for order {}: {}", o.getId(), e.getMessage(), e);
             }
-        } catch (Exception e) {
-            log.error("❌ Failed to create multi-warehouse shipment: {}", e.getMessage(), e);
+        } else {
+            log.warn("⚠️ Skipping shipment creation for non-PAID order {} (current status: {})",
+                    o.getId(), o.getStatus());
         }
 
         log.info("=== Order creation completed - Order ID: {}, Warehouses: {} ===",
@@ -249,6 +254,7 @@ public class OrderService {
         return new OrderView(order.getId(), order.getStatus(), order.getTotalAmount(), null);
     }
 
+    // 辅助方法
     private OrderView toView(Order o) {
         return new OrderView(o.getId(), o.getStatus(), o.getTotalAmount(), null);
     }

@@ -16,11 +16,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import com.comp5348.delivery.client.StoreGrpcClient;
+import com.comp5348.delivery.client.StoreRestClient;
 import com.comp5348.delivery.dto.RefundRequest;
 import com.comp5348.delivery.dto.EmailNotification;
 import com.comp5348.delivery.config.RabbitMQConfig;
 import com.comp5348.common.util.EmailMessageTemplate;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class DeliveryService {
@@ -34,7 +36,9 @@ public class DeliveryService {
     private final double lossRate;
     private final Random random = new Random();
     private final StoreGrpcClient storeGrpcClient;
+    private final StoreRestClient storeRestClient;
     private final RabbitTemplate rabbitTemplate;
+    private final boolean useRest;
 
     public DeliveryService(ShipmentRepository shipments,
                           ShipmentItemRepository items,
@@ -42,20 +46,36 @@ public class DeliveryService {
                           RestClient http,
                           @Value("${delivery.callback-url}") String callbackUrl,
                           @Value("${delivery.loss-rate:0.05}") double lossRate,
-                          StoreGrpcClient storeGrpcClient,
+                          @Value("${delivery.use-rest-client:true}") boolean useRest,
+                          @Autowired(required = false) StoreGrpcClient storeGrpcClient,
+                          StoreRestClient storeRestClient,
                           RabbitTemplate rabbitTemplate) {
         this.shipments = shipments; this.items = items; this.events = events;
         this.http = http; this.callbackUrl = callbackUrl; this.lossRate = lossRate;
         this.storeGrpcClient = storeGrpcClient;
+        this.storeRestClient = storeRestClient;
         this.rabbitTemplate = rabbitTemplate;
+        this.useRest = useRest;
+        
+        if (useRest) {
+            log.info("✅ DeliveryService configured to use REST API client");
+        } else {
+            log.info("✅ DeliveryService configured to use gRPC client");
+        }
     }
 
     @Transactional
     public Shipment createShipment(Long orderId, List<Map<String,Object>> reqItems) {
         // Only allow shipment creation if order is PAID
-        if (!storeGrpcClient.isPaid(orderId)) {
-            log.warn("Rejecting shipment creation. Order {} is not PAID", orderId);
-            throw new IllegalStateException("Order is not PAID");
+        boolean isPaid = useRest ? 
+            storeRestClient.isPaid(orderId) : 
+            (storeGrpcClient != null && storeGrpcClient.isPaid(orderId));
+            
+        if (!isPaid) {
+            log.warn("Rejecting shipment creation. Order {} is not PAID. Discarding delivery request.", orderId);
+            // Return null to indicate rejection without triggering retry
+            // This allows RabbitMQ to acknowledge and remove the message
+            return null;
         }
         Shipment s = new Shipment();
         s.setOrderId(orderId);

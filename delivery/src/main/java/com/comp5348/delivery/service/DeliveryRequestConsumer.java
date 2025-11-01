@@ -32,14 +32,26 @@ public class DeliveryRequestConsumer {
                 deliveryRequest.items()
             );
             
-            log.info("Successfully created shipment {} for order {} with {} items", 
-                shipment.getId(), deliveryRequest.orderId(), deliveryRequest.items().size());
+            if (shipment != null) {
+                log.info("Successfully created shipment {} for order {} with {} items", 
+                    shipment.getId(), deliveryRequest.orderId(), deliveryRequest.items().size());
+            } else {
+                log.info("Delivery request for order {} was rejected (order not in PAID status). Message acknowledged.", 
+                    deliveryRequest.orderId());
+            }
+            
+        } catch (IllegalStateException e) {
+            // Business logic errors (e.g., order not paid) - don't retry
+            log.warn("Business logic error for orderId: {}, message: {}. Discarding message.", 
+                deliveryRequest.orderId(), e.getMessage());
+            // Don't re-throw - this acknowledges the message and removes it from queue
             
         } catch (Exception e) {
-            log.error("Failed to process delivery request for orderId: {}, error: {}", 
+            // Technical errors (e.g., DB connection) - should retry
+            log.error("Technical error processing delivery request for orderId: {}, error: {}", 
                 deliveryRequest.orderId(), e.getMessage(), e);
-            // Message will be sent to DLQ due to exception
-            throw e; // Re-throw to trigger DLQ
+            // Re-throw to trigger retry/DLQ
+            throw e;
         }
     }
 }

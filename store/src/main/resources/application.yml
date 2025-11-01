@@ -4,6 +4,10 @@ server:
 grpc:
   server:
     port: 9090
+    address: 0.0.0.0
+    enable-keep-alive: true
+    security:
+      enabled: false
 
 spring:
   datasource:
