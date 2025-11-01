@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { productsAPI, ordersAPI, warehousesAPI } from '../services/api';
+import websocketService from '../services/websocket';
+import NotificationModal from '../components/NotificationModal';
 
 function UserDashboard() {
   const [activeTab, setActiveTab] = useState('products');
@@ -12,6 +14,7 @@ function UserDashboard() {
   const [message, setMessage] = useState({ type: '', text: '' });
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  const [notification, setNotification] = useState(null);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -19,7 +22,26 @@ function UserDashboard() {
     loadProducts();
     loadStocks();
     loadOrders();
-  }, []);
+
+    // Setup WebSocket connection
+    if (user && user.userId) {
+      websocketService.connect(
+        user.userId,
+        (data) => {
+          // Handle incoming notification
+          setNotification(data);
+        },
+        (error) => {
+          console.error('WebSocket error:', error);
+        }
+      );
+    }
+
+    // Cleanup on unmount
+    return () => {
+      websocketService.disconnect();
+    };
+  }, [user]);
 
   const loadProducts = async () => {
     try {
@@ -147,6 +169,13 @@ function UserDashboard() {
 
   return (
     <div>
+      {notification && (
+        <NotificationModal
+          notification={notification}
+          onClose={() => setNotification(null)}
+        />
+      )}
+      
       <div className="header">
         <h1>🛹 DumbDumb Skateshop</h1>
         <div className="flex">

@@ -1,7 +1,9 @@
 package com.comp5348.store.service;
 
+import com.comp5348.common.util.EmailMessageTemplate;
 import com.comp5348.store.dto.DeliveryWebhookPayload;
 import com.comp5348.store.dto.EmailNotification;
+import com.comp5348.store.dto.RefundRequest;
 import com.comp5348.store.model.DeliveryEvent;
 import com.comp5348.store.model.Order;
 import com.comp5348.store.model.User;
@@ -60,23 +62,26 @@ public class DeliveryWebhookService {
         switch (status) {
             case "PICKUP" -> {
                 // 要求: "when DeliveryCo has picked up the goods (and they're now in their depot)"
+                var emailContent = EmailMessageTemplate.getShipmentStatusMessage("PICKUP");
                 sendEmailNotification(o.getId(), "PICKUP", userEmail,
-                        "Order Picked Up",
-                        "Your order #" + o.getId() + " has been picked up from the warehouse and is now at the delivery depot.");
+                        emailContent.subject(),
+                        emailContent.body());
                 log.info("Order {} - PICKUP notification sent", o.getId());
             }
             case "IN_TRANSIT" -> {
                 // 要求: "when they're on the delivery truck"
+                var emailContent = EmailMessageTemplate.getShipmentStatusMessage("IN_TRANSIT");
                 sendEmailNotification(o.getId(), "IN_TRANSIT", userEmail,
-                        "Order In Transit",
-                        "Your order #" + o.getId() + " is now in transit to your delivery address.");
+                        emailContent.subject(),
+                        emailContent.body());
                 log.info("Order {} - IN_TRANSIT notification sent", o.getId());
             }
             case "OUT_FOR_DELIVERY" -> {
                 // 要求: "when they're on the delivery truck"
+                var emailContent = EmailMessageTemplate.getShipmentStatusMessage("OUT_FOR_DELIVERY");
                 sendEmailNotification(o.getId(), "OUT_FOR_DELIVERY", userEmail,
-                        "Out for Delivery",
-                        "Your order #" + o.getId() + " is on the delivery truck and will arrive soon.");
+                        emailContent.subject(),
+                        emailContent.body());
                 log.info("Order {} - OUT_FOR_DELIVERY notification sent", o.getId());
             }
             case "DELIVERED" -> {
@@ -84,14 +89,12 @@ public class DeliveryWebhookService {
                 if (!"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("FULFILLED");
                     orders.save(o);
-                    //var emailContent = EmailMessageTemplate.getOrderStatusMessage("DELIVERED");
-                    //emailClient.send(o.getId(), "DELIVERED", "customer@example.com",
-                    //        emailContent.subject(), emailContent.body());
                     log.info("Order {} -> FULFILLED", o.getId());
                 }
+                var emailContent = EmailMessageTemplate.getShipmentStatusMessage("DELIVERED");
                 sendEmailNotification(o.getId(), "DELIVERED", userEmail,
-                        "Order Delivered",
-                        "Your order #" + o.getId() + " has been successfully delivered. Thank you for your purchase!");
+                        emailContent.subject(),
+                        emailContent.body());
                 log.info("Order {} -> FULFILLED, notification sent", o.getId());
             }
             case "LOST" -> {
@@ -100,10 +103,29 @@ public class DeliveryWebhookService {
                     orders.save(o);
                     log.info("Order {} -> CANCELLED (due to loss)", o.getId());
                 }
+                
+                // Send LOST email notification
+                var emailContent = EmailMessageTemplate.getShipmentStatusMessage("LOST");
                 sendEmailNotification(o.getId(), "LOST", userEmail,
-                        "Delivery Issue - Package Lost",
-                        "Unfortunately, your order #" + o.getId() + " has been lost in transit. Please contact customer service for assistance.");
-                log.info("Order {} -> LOST, notification sent", o.getId());
+                        emailContent.subject(),
+                        emailContent.body());
+                
+                // Trigger refund for lost package
+                if (o.getTotalAmount() != null && o.getTotalAmount().compareTo(java.math.BigDecimal.ZERO) > 0) {
+                    String refundIdemKey = o.getIdempotencyKey() != null ? 
+                            o.getIdempotencyKey() + "-lost-refund" : 
+                            "lost-refund-" + o.getId() + "-" + System.currentTimeMillis();
+                    RefundRequest refundRequest = new RefundRequest(
+                            o.getId(),
+                            o.getTotalAmount(),
+                            refundIdemKey,
+                            o.getUserId()
+                    );
+                    messagePublisher.publishRefundRequest(refundRequest);
+                    log.info("Published refund request for lost order {}: amount={}", o.getId(), o.getTotalAmount());
+                }
+                
+                log.info("Order {} -> LOST, notification and refund request sent", o.getId());
             }
             case "REQUESTED" -> {
                 // 配送请求已接收（可选通知）
@@ -134,4 +156,5 @@ public class DeliveryWebhookService {
                 .map(User::getEmail)
                 .orElse("customer@example.com");
     }
+
 }
