@@ -173,18 +173,21 @@ public class OrderService {
 
     /**
      * Retrieve all orders (optionally by userId)
+     * Orders are sorted by ID in descending order (newest first)
      */
     public List<OrderView> getAllOrders(Long userId) {
         log.info("Getting orders for userId: {}", userId);
         if (userId != null) {
             var userOrders = orders.findAll().stream()
                     .filter(o -> o.getUserId().equals(userId))
+                    .sorted((o1, o2) -> Long.compare(o2.getId(), o1.getId())) // Sort by ID descending (newest first)
                     .map(this::toView)
                     .collect(Collectors.toList());
             log.info("Found {} orders for user {}", userOrders.size(), userId);
             return userOrders;
         }
         var allOrders = orders.findAll().stream()
+                .sorted((o1, o2) -> Long.compare(o2.getId(), o1.getId())) // Sort by ID descending (newest first)
                 .map(this::toView)
                 .collect(Collectors.toList());
         log.info("Found {} total orders", allOrders.size());
