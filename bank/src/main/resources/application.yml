@@ -1,11 +1,17 @@
 server:
   port: 8081
 
+grpc:
+  client:
+    storeservice:
+      negotiationType: plaintext
+      address: static://localhost:9090
+
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/DumbDumbSkateshop
     username: postgres
-    password: cqy12345   # ← 改成你能用 psql 登录的那个密码
+    password: cqy12345  
 
   jpa:
     hibernate:
