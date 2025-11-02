@@ -23,7 +23,7 @@ public class BankClient {
     }
 
     /**
-     * 支付 - 需要传入 userId
+     * Payment - requires userId
      */
     public boolean pay(Long userId, Long orderId, BigDecimal amount, String idemKey, String mock) {
         Map<String,Object> body = Map.of(
@@ -46,7 +46,7 @@ public class BankClient {
     }
 
     /**
-     * 退款 - 需要传入 userId
+     * Refund - requires userId
      */
     public void refund(Long userId, Long orderId, BigDecimal amount, String idemKey) {
         Map<String,Object> body = Map.of(
@@ -65,7 +65,7 @@ public class BankClient {
     }
     
     /**
-     * 创建银行账户
+     * Create bank account
      */
     public boolean createBankAccount(Long userId, String holderName, BigDecimal initialBalance) {
         Map<String,Object> body = Map.of(
@@ -83,7 +83,7 @@ public class BankClient {
                     .retrieve()
                     .toEntity(Map.class);
             
-            log.info("✅ Created bank account for user {}: {}", userId, resp.getBody());
+            log.info("Created bank account for user {}: {}", userId, resp.getBody());
             return resp.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
             log.error("Failed to create bank account for user {}: {}", userId, e.getMessage(), e);
@@ -92,7 +92,7 @@ public class BankClient {
     }
     
     /**
-     * 查询用户的银行账户
+     * Query user's bank account
      */
     public Map<String, Object> getBankAccount(Long userId) {
         try {

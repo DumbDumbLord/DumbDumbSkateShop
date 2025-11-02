@@ -20,10 +20,10 @@ public class Product {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal price;
 
-    // --- JPA 必需无参构造 ---
+    // --- JPA required no-arg constructor ---
     public Product() {}
 
-    // --- 可选便捷构造 ---
+    // --- Optional convenience constructor ---
     public Product(String sku, String name, BigDecimal price) {
         this.sku = sku;
         this.name = name;
@@ -35,7 +35,7 @@ public class Product {
         return id;
     }
 
-    public void setId(Long id) {  // 一般不手动设置，保留以兼容
+    public void setId(Long id) {  // Generally not manually set, kept for compatibility
         this.id = id;
     }
 

@@ -15,7 +15,7 @@ public class EmailMessage {
     @Column(nullable=false)  private String subject;
     @Column(columnDefinition="text") private String body;
 
-    @Column(nullable=false)  private String status = "SENT";  // 简化：直接视为发送成功
+    @Column(nullable=false)  private String status = "SENT";  // Simplified: directly considered as sent successfully
     @Column(nullable=false)  private Instant createdAt = Instant.now();
 
     // getters / setters

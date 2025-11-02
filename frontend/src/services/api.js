@@ -9,7 +9,7 @@ const api = axios.create({
   },
 });
 
-// 添加请求拦截器，自动添加用户ID到header
+// Add request interceptor to automatically add user ID to header
 api.interceptors.request.use(
   (config) => {
     const userStr = localStorage.getItem('user');
@@ -20,7 +20,7 @@ api.interceptors.request.use(
           config.headers['X-User-Id'] = user.userId;
         }
       } catch (e) {
-        console.error('Failed to parse user data:', e);
+        // Failed to parse user data
       }
     }
     return config;

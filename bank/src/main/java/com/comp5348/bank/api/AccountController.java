@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 银行账户管理 API
+ * Bank account management API
  */
 @RestController
 @RequestMapping("/api/accounts")
@@ -34,7 +34,7 @@ public class AccountController {
     public record DepositReq(BigDecimal amount, String description) {}
     
     /**
-     * 创建银行账户
+     * Create bank account
      */
     @PostMapping
     public ResponseEntity<AccountResp> createAccount(@RequestBody CreateAccountReq req) {
@@ -61,7 +61,7 @@ public class AccountController {
     }
     
     /**
-     * 根据用户ID查询账户
+     * Query account by user ID
      */
     @GetMapping("/user/{userId}")
     public ResponseEntity<AccountResp> getAccountByUserId(@PathVariable Long userId) {
@@ -71,7 +71,7 @@ public class AccountController {
     }
     
     /**
-     * 根据账户号查询账户
+     * Query account by account number
      */
     @GetMapping("/number/{accountNumber}")
     public ResponseEntity<AccountResp> getAccountByNumber(@PathVariable String accountNumber) {
@@ -81,7 +81,7 @@ public class AccountController {
     }
     
     /**
-     * 根据账户ID查询账户
+     * Query account by account ID
      */
     @GetMapping("/{accountId}")
     public ResponseEntity<AccountResp> getAccount(@PathVariable Long accountId) {
@@ -91,7 +91,7 @@ public class AccountController {
     }
     
     /**
-     * 查询账户余额
+     * Query account balance
      */
     @GetMapping("/{accountId}/balance")
     public ResponseEntity<BigDecimal> getBalance(@PathVariable Long accountId) {
@@ -104,7 +104,7 @@ public class AccountController {
     }
     
     /**
-     * 查询账户交易历史
+     * Query account transaction history
      */
     @GetMapping("/{accountId}/transactions")
     public ResponseEntity<List<PaymentTxn>> getTransactionHistory(@PathVariable Long accountId) {
@@ -118,7 +118,7 @@ public class AccountController {
     }
     
     /**
-     * 存款（测试用）
+     * Deposit (for testing)
      */
     @PostMapping("/{accountId}/deposit")
     public ResponseEntity<AccountResp> deposit(@PathVariable Long accountId, @RequestBody DepositReq req) {
@@ -141,7 +141,7 @@ public class AccountController {
     }
     
     /**
-     * 查询所有账户
+     * Query all accounts
      */
     @GetMapping
     public ResponseEntity<List<AccountResp>> getAllAccounts() {

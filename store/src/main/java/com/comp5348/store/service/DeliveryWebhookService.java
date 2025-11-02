@@ -40,13 +40,13 @@ public class DeliveryWebhookService {
     public void handle(DeliveryWebhookPayload p) {
         String status = (p.newStatus() == null ? "" : p.newStatus()).toUpperCase(Locale.ROOT);
 
-        // 幂等：同一个 (shipmentId, status) 已处理则直接返回
+        // Idempotency: same (shipmentId, status) already processed, return directly
         if (events.findByShipmentIdAndEventType(p.shipmentId(), status).isPresent()) {
             log.info("Duplicate delivery event ignored: shipment={} status={}", p.shipmentId(), status);
             return;
         }
 
-        // 获取订单信息（在保存事件之前先检查订单状态）
+        // Get order info (check order status before saving event)
         Order o = orders.findById(p.orderId()).orElse(null);
         if (o == null) {
             log.warn("Order not found for delivery callback: orderId={}", p.orderId());
@@ -62,14 +62,14 @@ public class DeliveryWebhookService {
             return;
         }
 
-        // 入库事件
+        // Save event
         DeliveryEvent ev = new DeliveryEvent(p.shipmentId(), p.orderId(), status, p.eventTime());
         events.save(ev);
 
-        // 获取用户邮箱
+        // Get user email
         String userEmail = getUserEmail(o.getUserId());
 
-        // 根据配送状态发送邮件通知
+        // Send email notification based on delivery status
         // Note: Re-check order status before sending each notification to ensure order wasn't cancelled
         switch (status) {
             case "PICKUP" -> {
@@ -85,7 +85,7 @@ public class DeliveryWebhookService {
                     orders.save(o);
                     log.info("Order {} -> DELIVERING (PICKUP)", o.getId());
                 }
-                // 要求: "when DeliveryCo has picked up the goods (and they're now in their depot)"
+                // Requirement: "when DeliveryCo has picked up the goods (and they're now in their depot)"
                 var emailContent = EmailMessageTemplate.getShipmentStatusMessage("PICKUP");
                 sendEmailNotification(o.getId(), "PICKUP", userEmail,
                         emailContent.subject(),
@@ -105,7 +105,7 @@ public class DeliveryWebhookService {
                     orders.save(o);
                     log.info("Order {} -> DELIVERING (IN_TRANSIT)", o.getId());
                 }
-                // 要求: "when they're on the delivery truck"
+                // Requirement: "when they're on the delivery truck"
                 var emailContent = EmailMessageTemplate.getShipmentStatusMessage("IN_TRANSIT");
                 sendEmailNotification(o.getId(), "IN_TRANSIT", userEmail,
                         emailContent.subject(),
@@ -119,7 +119,7 @@ public class DeliveryWebhookService {
                     log.info("Order {} was cancelled, skipping OUT_FOR_DELIVERY notification", o.getId());
                     return;
                 }
-                // 要求: "when they're on the delivery truck"
+                // Requirement: "when they're on the delivery truck"
                 // Update order status to DELIVERING
                 if (!"DELIVERING".equalsIgnoreCase(o.getStatus()) && !"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("DELIVERING");
@@ -139,7 +139,7 @@ public class DeliveryWebhookService {
                     log.info("Order {} was cancelled, skipping DELIVERED notification", o.getId());
                     return;
                 }
-                // 要求: "when DeliveryCo claims that the delivery is complete"
+                // Requirement: "when DeliveryCo claims that the delivery is complete"
                 if (!"FULFILLED".equalsIgnoreCase(o.getStatus())) {
                     o.setStatus("FULFILLED");
                     orders.save(o);
@@ -182,7 +182,7 @@ public class DeliveryWebhookService {
                 log.info("Order {} -> LOST, notification and refund request sent", o.getId());
             }
             case "REQUESTED" -> {
-                // 配送请求已接收（可选通知）
+                // Delivery request received (optional notification)
                 log.info("Order {} - REQUESTED status received", o.getId());
             }
             default -> {
@@ -192,9 +192,9 @@ public class DeliveryWebhookService {
     }
 
     /**
-     * 发送邮件通知（通过 RabbitMQ）
-     * 注意：对于配送状态通知（PICKUP, IN_TRANSIT等），Email服务已经在gRPC调用时发送了邮件，
-     * 所以这里只发送WebSocket通知，不再重复发送邮件通知到RabbitMQ
+     * Send email notification (via RabbitMQ)
+     * Note: For delivery status notifications (PICKUP, IN_TRANSIT, etc.), Email service already sent emails during gRPC call,
+     * so here we only send WebSocket notifications and do not duplicate email notifications to RabbitMQ
      */
     private void sendEmailNotification(Long orderId, String type, String toEmail, String subject, String body) {
         // Final check: verify order is not cancelled before sending notification
@@ -207,7 +207,7 @@ public class DeliveryWebhookService {
                     return;
                 }
                 Long userId = order.getUserId();
-                // 直接发送WebSocket通知，不通过MessagePublisher（避免重复邮件）
+                // Send WebSocket notification directly, not via MessagePublisher (avoid duplicate emails)
                 webSocketNotificationService.sendNotificationToUser(userId, type, subject, body, orderId);
                 log.info("WebSocket notification sent for orderId: {}, type: {} (email already sent by Email service)", orderId, type);
             }
@@ -217,7 +217,7 @@ public class DeliveryWebhookService {
     }
 
     /**
-     * 获取用户邮箱
+     * Get user email
      */
     private String getUserEmail(Long userId) {
         return userRepository.findById(userId)

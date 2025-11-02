@@ -27,10 +27,10 @@ public class OrderItem {
     @Column(nullable = true)
     private Long warehouseStockId; // Track which warehouse stock was reserved
 
-    // --- JPA 必需的无参构造 ---
+    // --- JPA required no-arg constructor ---
     public OrderItem() {}
 
-    // --- 可选便捷构造 ---
+    // --- Optional convenience constructor ---
     public OrderItem(Order order, Product product, Integer qty, BigDecimal priceAtOrder) {
         this.order = order;
         this.product = product;
@@ -43,7 +43,7 @@ public class OrderItem {
         return id;
     }
 
-    public void setId(Long id) {  // 一般不手动设置，保留以兼容
+    public void setId(Long id) {  // Generally not manually set, kept for compatibility
         this.id = id;
     }
 

@@ -19,11 +19,11 @@ public class EmailClient {
 
     public EmailClient(RestClient http, @Value("${store.email-base}") String base) {
         this.http = http;
-        // 允许配置里末尾有/或没有/
+        // Allow config to have trailing slash or not
         this.base = base != null && base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
     }
 
-    /** 发送邮件；成功返回 true，失败仅记录日志不抛出（避免影响下单主流程）。 */
+    /** Send email; return true on success, only log on failure without throwing (to avoid affecting order flow). */
     public boolean send(Long orderId, String type, String to, String subject, String body) {
         Map<String, Object> payload = Map.of(
                 "orderId", orderId,

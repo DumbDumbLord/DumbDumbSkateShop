@@ -28,22 +28,22 @@ public class PaymentTxn {
     private BigDecimal amount;
 
     @Column(name="idempotency_key", nullable=false, length=64)
-    private String idempotencyKey;       // 幂等键（唯一）
-
+    private String idempotencyKey;       // Idempotency key (unique)
+    
     @Column(name="bank_tx_id", length=64)
     private String bankTxId;
     
     @Column(name="from_account_id")
-    private Long fromAccountId;          // 转出账户ID
+    private Long fromAccountId;          // From account ID
     
     @Column(name="to_account_id")
-    private Long toAccountId;            // 转入账户ID
+    private Long toAccountId;            // To account ID
     
     @Column(name="balance_after", precision=18, scale=2)
-    private BigDecimal balanceAfter;     // 交易后余额（转出账户的余额）
+    private BigDecimal balanceAfter;     // Balance after transaction (from account balance)
     
     @Column(length=255)
-    private String description;          // 交易描述
+    private String description;          // Transaction description
 
     @Column(name="created_at", nullable=false)
     private Instant createdAt = Instant.now();

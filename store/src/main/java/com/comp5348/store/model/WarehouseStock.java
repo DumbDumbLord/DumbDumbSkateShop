@@ -25,12 +25,12 @@ public class WarehouseStock {
     private Integer quantity;
 
     @Version
-    private Long version; // 乐观锁，防止超卖
+    private Long version; // Optimistic lock to prevent overselling
 
-    // --- JPA 必需无参构造 ---
+    // --- JPA required no-arg constructor ---
     public WarehouseStock() {}
 
-    // --- 可选便捷构造 ---
+    // --- Optional convenience constructor ---
     public WarehouseStock(Warehouse warehouse, Product product, Integer quantity) {
         this.warehouse = warehouse;
         this.product = product;
@@ -42,7 +42,7 @@ public class WarehouseStock {
         return id;
     }
 
-    public void setId(Long id) {  // 一般不手动设置，保留以兼容
+    public void setId(Long id) {  // Generally not manually set, kept for compatibility
         this.id = id;
     }
 

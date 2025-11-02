@@ -13,24 +13,24 @@ public class BankAccount {
     private Long id;
     
     @Column(name = "account_number", nullable = false, unique = true, length = 20)
-    private String accountNumber;       // 账户号（唯一）
+    private String accountNumber;       // Account number (unique)
     
     @Column(name = "holder_name", nullable = false, length = 100)
-    private String holderName;          // 账户持有人姓名
+    private String holderName;          // Account holder name
     
     @Column(nullable = false, precision = 18, scale = 2)
-    private BigDecimal balance = BigDecimal.ZERO;  // 账户余额
+    private BigDecimal balance = BigDecimal.ZERO;  // Account balance
     
     @Enumerated(EnumType.STRING)
     @Column(name = "account_type", nullable = false, length = 16)
-    private AccountType accountType;    // 账户类型
+    private AccountType accountType;    // Account type
     
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private AccountStatus status = AccountStatus.ACTIVE;  // 账户状态
+    private AccountStatus status = AccountStatus.ACTIVE;  // Account status
     
     @Column(name = "user_id")
-    private Long userId;                // 关联的用户ID（如果是个人账户）
+    private Long userId;                // Associated user ID (if personal account)
     
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();

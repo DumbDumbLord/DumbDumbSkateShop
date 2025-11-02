@@ -46,20 +46,20 @@ function NotificationBell({ notifications, onClearAll, onMarkAsRead }) {
           <div className="notification-backdrop" onClick={() => setIsOpen(false)}></div>
           <div className="notification-dropdown">
             <div className="notification-header">
-              <h3>通知</h3>
+              <h3>Notifications</h3>
               {notifications.length > 0 && (
                 <button 
                   className="clear-all-btn"
                   onClick={handleClearAll}
                 >
-                  清除全部
+                  Clear All
                 </button>
               )}
             </div>
             <div className="notification-list">
               {notifications.length === 0 ? (
                 <div className="notification-empty">
-                  <p>暂无通知</p>
+                  <p>No notifications</p>
                 </div>
               ) : (
                 notifications.slice().reverse().map(notification => (
@@ -75,7 +75,7 @@ function NotificationBell({ notifications, onClearAll, onMarkAsRead }) {
                       <div className="notification-title">{notification.subject}</div>
                       <div className="notification-body">{notification.body}</div>
                       {notification.orderId && (
-                        <div className="notification-order-id">订单 #{notification.orderId}</div>
+                        <div className="notification-order-id">Order #{notification.orderId}</div>
                       )}
                       <div className="notification-time">
                         {formatTime(notification.timestamp)}
@@ -132,10 +132,10 @@ function formatTime(timestamp) {
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   
-  if (days > 0) return `${days}天前`;
-  if (hours > 0) return `${hours}小时前`;
-  if (minutes > 0) return `${minutes}分钟前`;
-  return '刚刚';
+  if (days > 0) return `${days} day${days > 1 ? 's' : ''} ago`;
+  if (hours > 0) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+  if (minutes > 0) return `${minutes} minute${minutes > 1 ? 's' : ''} ago`;
+  return 'Just now';
 }
 
 export default NotificationBell;

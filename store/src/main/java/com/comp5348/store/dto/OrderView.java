@@ -4,17 +4,17 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * OrderView 是前端返回用的 DTO，不映射数据库。
- * 用于展示订单摘要信息和多仓库分配详情。
+ * OrderView is a DTO for frontend response, not mapped to database.
+ * Used to display order summary information and multi-warehouse allocation details.
  */
 public class OrderView {
 
-    private Long orderId;                // 订单ID
-    private String status;               // 订单状态（CREATED, PAID, FAILED, CANCELLED 等）
-    private BigDecimal totalAmount;      // 订单总金额
-    private List<WarehouseAllocation> allocations; // 多仓库分配详情
+    private Long orderId;                // Order ID
+    private String status;               // Order status (CREATED, PAID, FAILED, CANCELLED, etc.)
+    private BigDecimal totalAmount;      // Order total amount
+    private List<WarehouseAllocation> allocations; // Multi-warehouse allocation details
 
-    // --- 构造方法 ---
+    // --- Constructors ---
     public OrderView(Long orderId, String status, BigDecimal totalAmount) {
         this.orderId = orderId;
         this.status = status;

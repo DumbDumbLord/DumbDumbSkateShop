@@ -18,7 +18,7 @@ public class BankService {
     private final PaymentTxnRepository txns;
     private final AccountService accountService;
     
-    // 商店收款账户的 userId
+    // Merchant account's userId
     private static final Long MERCHANT_USER_ID = 0L;
 
     public BankService(PaymentTxnRepository txns, AccountService accountService) { 
@@ -27,31 +27,31 @@ public class BankService {
     }
 
     /**
-     * 支付 - 从用户账户转账到商店账户
-     * @param userId 用户ID
-     * @param orderId 订单ID
-     * @param amount 支付金额
-     * @param idemKey 幂等键
-     * @param mock 模拟参数（fail/timeout）
+     * Payment - transfer from user account to merchant account
+     * @param userId User ID
+     * @param orderId Order ID
+     * @param amount Payment amount
+     * @param idemKey Idempotency key
+     * @param mock Mock parameter (fail/timeout)
      */
     @Transactional
     public PaymentTxn pay(Long userId, Long orderId, BigDecimal amount, String idemKey, String mock)
             throws InterruptedException {
 
-        // 幂等：相同 key 重放
+        // Idempotency: replay with same key
         Optional<PaymentTxn> existed = txns.findByIdempotencyKey(idemKey);
         if (existed.isPresent()) {
             log.info("Payment already processed with idempotency key: {}", idemKey);
             return existed.get();
         }
 
-        // 模拟超时
+        // Simulate timeout
         if ("timeout".equalsIgnoreCase(mock)) {
             log.warn("Simulating payment timeout for order: {}", orderId);
-            Thread.sleep(8000);  // 模拟超时
+            Thread.sleep(8000);  // Simulate timeout
         }
 
-        // 模拟失败
+        // Simulate failure
         if ("fail".equalsIgnoreCase(mock)) {
             log.warn("Simulating payment failure for order: {}", orderId);
         PaymentTxn t = new PaymentTxn();
@@ -67,17 +67,17 @@ public class BankService {
             return saved;
         }
 
-        // 真实支付流程：从用户账户转账到商店账户
+        // Real payment flow: transfer from user account to merchant account
         try {
-            // 获取用户账户
+            // Get user account
             BankAccount userAccount = accountService.findByUserId(userId)
                     .orElseThrow(() -> new IllegalArgumentException("User account not found for userId: " + userId));
             
-            // 获取商店收款账户
+            // Get merchant account
             BankAccount merchantAccount = accountService.findByUserId(MERCHANT_USER_ID)
                     .orElseThrow(() -> new IllegalArgumentException("Merchant account not found"));
             
-            // 检查余额
+            // Check balance
             if (!userAccount.hasSufficientBalance(amount)) {
                 log.warn("Insufficient balance for userId: {}, balance: {}, required: {}", 
                         userId, userAccount.getBalance(), amount);
@@ -98,7 +98,7 @@ public class BankService {
                 return saved;
             }
             
-            // 执行转账
+            // Execute transfer
             accountService.transfer(
                 userAccount.getId(), 
                 merchantAccount.getId(), 
@@ -109,11 +109,11 @@ public class BankService {
                 "Payment for order #" + orderId
             );
             
-            // 返回交易记录
+            // Return transaction record
             PaymentTxn saved = txns.findByIdempotencyKey(idemKey)
                     .orElseThrow(() -> new IllegalStateException("Transaction not found after transfer"));
             
-            log.info("✅ PAYMENT SUCCESS: orderId={} amount={} from account {} to merchant account {}", 
+            log.info("PAYMENT SUCCESS: orderId={} amount={} from account {} to merchant account {}", 
                     orderId, amount, userAccount.getAccountNumber(), merchantAccount.getAccountNumber());
             
             return saved;
@@ -121,7 +121,7 @@ public class BankService {
         } catch (Exception e) {
             log.error("Payment error for order {}: {}", orderId, e.getMessage(), e);
             
-            // 记录失败的交易
+            // Record failed transaction
             PaymentTxn t = new PaymentTxn();
             t.setType(TxType.PAYMENT);
             t.setOrderId(orderId);
@@ -137,11 +137,11 @@ public class BankService {
     }
 
     /**
-     * 退款 - 从商店账户转账回用户账户
-     * @param userId 用户ID
-     * @param orderId 订单ID
-     * @param amount 退款金额
-     * @param idemKey 幂等键
+     * Refund - transfer from merchant account back to user account
+     * @param userId User ID
+     * @param orderId Order ID
+     * @param amount Refund amount
+     * @param idemKey Idempotency key
      */
     @Transactional
     public PaymentTxn refund(Long userId, Long orderId, BigDecimal amount, String idemKey) {
@@ -152,21 +152,21 @@ public class BankService {
         }
 
         try {
-            // 获取用户账户
+            // Get user account
             BankAccount userAccount = accountService.findByUserId(userId)
                     .orElseThrow(() -> new IllegalArgumentException("User account not found for userId: " + userId));
             
-            // 获取商店收款账户
+            // Get merchant account
             BankAccount merchantAccount = accountService.findByUserId(MERCHANT_USER_ID)
                     .orElseThrow(() -> new IllegalArgumentException("Merchant account not found"));
             
-            // 检查商店账户余额（理论上应该足够，因为之前收过款）
+            // Check merchant account balance (should be sufficient as payment was received earlier)
             if (!merchantAccount.hasSufficientBalance(amount)) {
                 log.error("Merchant account has insufficient balance for refund. This should not happen!");
                 throw new IllegalStateException("Merchant account insufficient balance");
             }
             
-            // 执行转账：从商店账户转回用户账户
+            // Execute transfer: from merchant account back to user account
             accountService.transfer(
                 merchantAccount.getId(), 
                 userAccount.getId(), 
@@ -177,11 +177,11 @@ public class BankService {
                 "Refund for order #" + orderId
             );
             
-            // 返回交易记录
+            // Return transaction record
             PaymentTxn saved = txns.findByIdempotencyKey(idemKey)
                     .orElseThrow(() -> new IllegalStateException("Transaction not found after refund"));
             
-            log.info("✅ REFUND SUCCESS: orderId={} amount={} from merchant account {} to account {}", 
+            log.info("REFUND SUCCESS: orderId={} amount={} from merchant account {} to account {}", 
                     orderId, amount, merchantAccount.getAccountNumber(), userAccount.getAccountNumber());
             
             return saved;
@@ -189,7 +189,7 @@ public class BankService {
         } catch (Exception e) {
             log.error("Refund error for order {}: {}", orderId, e.getMessage(), e);
             
-            // 记录失败的退款
+            // Record failed refund
         PaymentTxn t = new PaymentTxn();
         t.setType(TxType.REFUND);
         t.setOrderId(orderId);

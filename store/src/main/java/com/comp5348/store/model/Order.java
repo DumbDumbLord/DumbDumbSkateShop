@@ -22,7 +22,7 @@ public class Order {
     private Long id;
 
     @Column(nullable = false)
-    private Long userId; // 简化：固定演示用户
+    private Long userId; // Simplified: fixed demo user
 
     @Column(nullable = false)
     private String status; // CREATED, PAID, FULFILLED, FAILED, CANCELLING, CANCELLED
@@ -36,7 +36,7 @@ public class Order {
     @Column(nullable = false)
     private Instant createdAt;
 
-    // --- 生命周期回调：插入前补 createdAt ---
+    // --- Lifecycle callback: set createdAt before insert ---
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {

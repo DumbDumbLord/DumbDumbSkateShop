@@ -21,7 +21,7 @@ public class DeliveryClient {
     }
 
     /**
-     * 创建单仓库配送 - 使用消息队列异步发送
+     * Create single warehouse shipment - send asynchronously via message queue
      */
     public void createShipment(Long orderId, Long warehouseId, Long productId, int qty) {
         Map<String,Object> item = Map.of("warehouseId", warehouseId, "productId", productId, "qty", qty);
@@ -32,11 +32,11 @@ public class DeliveryClient {
     }
 
     /**
-     * 创建多仓库配送 - 使用消息队列异步发送
+     * Create multi-warehouse shipment - send asynchronously via message queue
      * 
-     * @param orderId 订单ID
-     * @param allocations 仓库分配清单
-     * @param productId 产品ID
+     * @param orderId Order ID
+     * @param allocations Warehouse allocation list
+     * @param productId Product ID
      */
     public void createMultiWarehouseShipment(Long orderId, 
                                            List<com.comp5348.store.dto.WarehouseAllocation> allocations,

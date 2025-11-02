@@ -20,7 +20,7 @@ public class EmailService {
 
     @Transactional
     public EmailMessage send(Long orderId, String type, String to, String subject, String body) {
-        // 真实项目会接入 SMTP 或云服务；本作业简化为落库 + 打日志
+        // Real project would connect to SMTP or cloud service; simplified to database save + logging
         log.info("EMAIL SENT type={} orderId={} to={} subject={}, body={}", type, orderId, to, subject, body);
         EmailMessage m = new EmailMessage();
         m.setOrderId(orderId);

@@ -32,7 +32,7 @@ public class AccountService {
     }
     
     /**
-     * 创建银行账户
+     * Create bank account
      */
     @Transactional
     public BankAccount createAccount(String holderName, AccountType accountType, Long userId, BigDecimal initialBalance) {
@@ -44,12 +44,12 @@ public class AccountService {
         log.info("Created bank account: {} for user: {} with initial balance: {}", 
                 accountNumber, holderName, initialBalance);
         
-        // 如果有初始余额，记录一笔存款交易
+        // If there is initial balance, record a deposit transaction
         if (initialBalance != null && initialBalance.compareTo(BigDecimal.ZERO) > 0) {
             PaymentTxn txn = new PaymentTxn();
             txn.setType(TxType.DEPOSIT);
             txn.setStatus(TxStatus.SUCCESS);
-            txn.setOrderId(0L); // 初始存款没有订单ID
+            txn.setOrderId(0L); // Initial deposit has no order ID
             txn.setAmount(initialBalance);
             txn.setIdempotencyKey("INITIAL-DEPOSIT-" + accountNumber);
             txn.setBankTxId("DEP-" + accountNumber);
@@ -63,28 +63,28 @@ public class AccountService {
     }
     
     /**
-     * 根据用户ID查询账户
+     * Query account by user ID
      */
     public Optional<BankAccount> findByUserId(Long userId) {
         return accountRepo.findByUserId(userId);
     }
     
     /**
-     * 根据账户号查询账户
+     * Query account by account number
      */
     public Optional<BankAccount> findByAccountNumber(String accountNumber) {
         return accountRepo.findByAccountNumber(accountNumber);
     }
     
     /**
-     * 根据账户ID查询账户
+     * Query account by account ID
      */
     public Optional<BankAccount> findById(Long accountId) {
         return accountRepo.findById(accountId);
     }
     
     /**
-     * 查询账户余额
+     * Query account balance
      */
     public BigDecimal getBalance(Long accountId) {
         return accountRepo.findById(accountId)
@@ -93,7 +93,7 @@ public class AccountService {
     }
     
     /**
-     * 查询账户的交易历史
+     * Query account transaction history
      */
     public List<PaymentTxn> getTransactionHistory(Long accountId) {
         return txnRepo.findAll().stream()
@@ -102,7 +102,7 @@ public class AccountService {
     }
     
     /**
-     * 存款
+     * Deposit
      */
     @Transactional
     public BankAccount deposit(Long accountId, BigDecimal amount, String description) {
@@ -120,7 +120,7 @@ public class AccountService {
         account.credit(amount);
         BankAccount saved = accountRepo.save(account);
         
-        // 记录交易
+        // Record transaction
         PaymentTxn txn = new PaymentTxn();
         txn.setType(TxType.DEPOSIT);
         txn.setStatus(TxStatus.SUCCESS);
@@ -139,13 +139,13 @@ public class AccountService {
     }
     
     /**
-     * 转账（内部使用，用于支付和退款）
+     * Transfer (internal use, for payment and refund)
      */
     @Transactional
     public void transfer(Long fromAccountId, Long toAccountId, BigDecimal amount, 
                         String idempotencyKey, TxType txType, Long orderId, String description) {
         
-        // 幂等检查
+        // Idempotency check
         Optional<PaymentTxn> existed = txnRepo.findByIdempotencyKey(idempotencyKey);
         if (existed.isPresent()) {
             log.info("Transaction already exists with idempotency key: {}", idempotencyKey);
@@ -168,19 +168,19 @@ public class AccountService {
             throw new IllegalArgumentException("To account is not active");
         }
         
-        // 检查余额
+        // Check balance
         if (!fromAccount.hasSufficientBalance(amount)) {
             throw new IllegalArgumentException("Insufficient balance in account: " + fromAccountId);
         }
         
-        // 扣款和入账
+        // Debit and credit
         fromAccount.debit(amount);
         toAccount.credit(amount);
         
         accountRepo.save(fromAccount);
         accountRepo.save(toAccount);
         
-        // 记录交易
+        // Record transaction
         PaymentTxn txn = new PaymentTxn();
         txn.setType(txType);
         txn.setStatus(TxStatus.SUCCESS);
@@ -199,16 +199,16 @@ public class AccountService {
     }
     
     /**
-     * 生成账户号
+     * Generate account number
      */
     private String generateAccountNumber() {
-        // 生成格式：BANK-XXXXXXXXXX (10位随机数字)
+        // Format: BANK-XXXXXXXXXX (10 random digits)
         long number = 1000000000L + (long)(random.nextDouble() * 9000000000L);
         return "BANK-" + number;
     }
     
     /**
-     * 生成交易ID
+     * Generate transaction ID
      */
     private String generateTxId(TxType txType) {
         String prefix = switch(txType) {
@@ -220,7 +220,7 @@ public class AccountService {
     }
     
     /**
-     * 获取所有账户
+     * Get all accounts
      */
     public List<BankAccount> getAllAccounts() {
         return accountRepo.findAll();

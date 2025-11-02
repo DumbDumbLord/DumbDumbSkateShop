@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 
 /**
- * 支付/退款 API：
- * - 幂等：按照 idempotencyKey 记忆并复用结果
- * - 失败/超时：通过 ?mock=fail 或 ?mock=timeout 触发
- * - 真实账户：从用户账户转账到商店账户
+ * Payment/Refund API:
+ * - Idempotent: remember and reuse results based on idempotencyKey
+ * - Failure/Timeout: triggered via ?mock=fail or ?mock=timeout
+ * - Real account: transfer from user account to merchant account
  */
 @RestController
 @RequestMapping("/api")
