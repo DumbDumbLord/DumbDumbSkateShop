@@ -188,9 +188,14 @@ function UserDashboard() {
     try {
       const response = await ordersAPI.create(selectedProduct.id, quantity);
       
-      showMessage('success', `Order #${response.data.orderId} placed successfully!`);
-      setSelectedProduct(null);
-      setQuantity(1);
+      // Check if order was successfully placed or failed (e.g., insufficient balance)
+      if (response.data.status === 'FAILED') {
+        showMessage('error', 'Payment failed: Insufficient balance.');
+      } else {
+        showMessage('success', `Order #${response.data.orderId} placed successfully!`);
+        setSelectedProduct(null);
+        setQuantity(1);
+      }
       
       // Reload orders and stock after placing order
       await Promise.all([loadOrders(), loadStocks()]);
