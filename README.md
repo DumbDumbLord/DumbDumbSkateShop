@@ -1,57 +1,67 @@
-# 在线商店系统 (Online Store Application)
+# Online Store Application
 
-基于 Spring Boot + React + RabbitMQ 的分布式电商系统，支持多仓库智能分配和异步消息处理。
-
----
-
-## 📋 项目简介
-
-本项目实现了一个功能完整的在线商店系统，集成了以下外部服务：
-- **Bank Service** - 支付和退款处理
-- **DeliveryCo Service** - 物流配送管理
-- **EmailService** - 邮件通知服务
-- **RabbitMQ** - 消息队列中间件
-
-### 核心特性
-✅ 多仓库智能分配（单仓优先 → 多仓组合）  
-✅ 异步消息处理（RabbitMQ）  
-✅ 订单取消 + 自动退款  
-✅ 完整的配送状态通知  
-✅ 幂等性保证  
-✅ 失败补偿机制  
+A comprehensive distributed e-commerce system built with Spring Boot backend and React frontend, supporting multi-warehouse intelligent allocation and asynchronous message processing.
 
 ---
 
-## 🛠️ 技术栈
+## Project Overview
 
-### 后端
-- **框架**: Spring Boot 3.x
-- **数据库**: PostgreSQL 16
-- **消息队列**: RabbitMQ 3.x
+This project implements a fully functional online store system integrated with the following external services:
+- **Bank Service** - Payment and refund processing
+- **DeliveryCo Service** - Logistics and delivery management
+- **Email Service** - Email notification service
+- **RabbitMQ** - Message queue middleware
+
+### Core Features
+1.Multi-warehouse intelligent allocation (single warehouse priority → multi-warehouse combination)  
+2.Asynchronous message processing (RabbitMQ)  
+3.Order cancellation + automatic refund  
+4.Complete delivery status notifications  
+5.Idempotency guarantees  
+6.Failure compensation mechanisms  
+
+---
+
+## Technology Stack
+
+### Backend
+- **Framework**: Spring Boot 3.x
+- **Database**: PostgreSQL 16 (single database, multiple schemas)
+- **Message Queue**: RabbitMQ 3.x
 - **ORM**: Spring Data JPA (Hibernate)
-- **安全**: Spring Security + JWT
-- **构建工具**: Gradle 8.x
+- **Security**: Spring Security + JWT (BCrypt password hashing)
+- **Build Tool**: Gradle 8.x
+- **API Communication**: 
+  - REST (Store ↔ Delivery)
+  - gRPC (Store ↔ Bank, Store ↔ Email, Delivery ↔ Email)
+- **Real-time Communication**: WebSocket (STOMP protocol)
+- **Language**: Java 17
 
-### 前端
-- **框架**: React 18
-- **HTTP 客户端**: Axios
-- **样式**: CSS
+### Frontend
+- **Framework**: React 18
+- **HTTP Client**: Axios
+- **Styling**: CSS (Apple-inspired design system)
+- **Development**: Nodemon for auto-reload
+- **Real-time**: WebSocket (SockJS + STOMP)
+- **Routing**: React Router v6
+- **State Management**: Context API
 
-### 部署
-- **容器化**: Docker (RabbitMQ)
-- **数据库管理**: pgAdmin / DBeaver
+### Deployment
+- **Containerization**: Docker (RabbitMQ)
+- **Database Management**: pgAdmin / DBeaver
+- **Protocol Buffers**: For gRPC service definitions
 
 ---
 
-## 🚀 快速启动
+## Quick Start
 
-### 前置要求
-- JDK 17 或更高版本
+### Prerequisites
+- JDK 17 or higher
 - Node.js 16+ & npm
 - PostgreSQL 16+
-- Docker (用于 RabbitMQ)
+- Docker (for RabbitMQ)
 
-### 1. 启动 RabbitMQ
+### 1. Start RabbitMQ
 
 ```bash
 docker run -d --name rabbitmq \
@@ -60,38 +70,41 @@ docker run -d --name rabbitmq \
   rabbitmq:3-management
 ```
 
-访问管理界面：http://localhost:15672 (guest/guest)
+Access management interface: http://localhost:15672 (guest/guest)
 
-### 2. 配置数据库
+### 2. Configure Databases
 
-创建 4 个数据库：
+Create a single PostgreSQL database (all services use different schemas):
 ```sql
-CREATE DATABASE store_db;
-CREATE DATABASE bank_db;
-CREATE DATABASE delivery_db;
-CREATE DATABASE email_db;
+CREATE DATABASE DumbDumbSkateshop;
 ```
 
-### 3. 启动后端服务
+Each service automatically creates its own schema:
+- `store` schema for Store service
+- `bank` schema for Bank service
+- `delivery` schema for Delivery service
+- `email` schema for Email service
 
-**方式 1：使用 Gradle（推荐）**
+### 3. Start Backend Services
 
-在 4 个独立终端中运行：
+**Method 1: Using Gradle (Recommended)**
+
+Run in 4 separate terminals:
 ```bash
-# 终端 1 - Store
+# Terminal 1 - Store
 .\gradlew :store:bootRun
 
-# 终端 2 - Bank
+# Terminal 2 - Bank
 .\gradlew :bank:bootRun
 
-# 终端 3 - Delivery
+# Terminal 3 - Delivery
 .\gradlew :delivery:bootRun
 
-# 终端 4 - Email
+# Terminal 4 - Email
 .\gradlew :email:bootRun
 ```
 
-**方式 2：打包后运行**
+**Method 2: Build and Run**
 ```bash
 .\gradlew build
 java -jar store/build/libs/store.jar
@@ -100,282 +113,171 @@ java -jar delivery/build/libs/delivery.jar
 java -jar email/build/libs/email.jar
 ```
 
-### 4. 启动前端
+### 4. Start Frontend
 
 ```bash
 cd frontend
 npm install
+
+# Using standard start
 npm start
+
+# OR using nodemon for development
+npm run dev
 ```
 
-访问：http://localhost:3000
+Access: http://localhost:3000
 
 ---
 
-## 👤 预设账户
+## Default Accounts
 
-### 用户账户（作业要求）
-- **用户名**: `customer`
-- **密码**: `COMP5348`
+### User Account (Assignment Required)
+- **Username**: `customer`
+- **Password**: `COMP5348`
 
-### 管理员账户
-- **用户名**: `admin`
-- **密码**: `admin123`
-
----
-
-## 📡 服务端口
-
-| 服务 | 端口 | 说明 |
-|------|------|------|
-| Store | 8080 | 商店主服务 |
-| Bank | 8081 | 银行服务 |
-| Delivery | 8082 | 配送服务 |
-| Email | 8083 | 邮件服务 |
-| Frontend | 3000 | React 前端 |
-| RabbitMQ | 5672 | AMQP 端口 |
-| RabbitMQ UI | 15672 | 管理界面 |
+### Administrator Account
+- **Username**: `admin`
+- **Password**: `admin123`
 
 ---
 
-## 📂 项目结构
+## Service Ports
 
-```
-Tutorial-07-Group-04/
-├── store/              # 商店服务（主服务）
-│   ├── src/main/java/
-│   │   └── com/comp5348/store/
-│   │       ├── controller/    # REST API
-│   │       ├── service/       # 业务逻辑
-│   │       ├── repository/    # 数据访问
-│   │       ├── model/         # 实体类
-│   │       ├── dto/           # 数据传输对象
-│   │       ├── config/        # 配置类
-│   │       └── exception/     # 异常处理
-│   └── src/main/resources/
-│       └── application.yml    # 配置文件
-├── bank/               # 银行服务
-├── delivery/           # 配送服务
-├── email/              # 邮件服务
-├── frontend/           # React 前端
-│   ├── src/
-│   │   ├── pages/     # 页面组件
-│   │   ├── services/  # API 调用
-│   │   └── context/   # 状态管理
-│   └── package.json
-├── build.gradle.kts    # Gradle 配置
-├── settings.gradle.kts
-└── README.md
-```
+| Service | Port | Description |
+|---------|------|-------------|
+| Store | 8080 | Main store service (REST API) |
+| Store gRPC | 9090 | gRPC server for inter-service communication |
+| Bank | 8081 | Bank service |
+| Delivery | 8082 | Delivery service |
+| Email | 8083 | Email service (REST API) |
+| Email gRPC | 9091 | gRPC server for email notifications |
+| Frontend | 3000 | React frontend |
+| RabbitMQ | 5672 | AMQP port |
+| RabbitMQ UI | 15672 | Management interface |
+
 
 ---
 
-## 🔌 核心 API 端点
+## Test Scenarios
 
-### 用户认证
-```
-POST /api/auth/register    # 用户注册
-POST /api/auth/login       # 用户登录
-```
+### Scenario 1: Single Warehouse Order
+1. Login as `customer` / `COMP5348`
+2. Select product with quantity ≤ single warehouse stock
+3. Place order
+4. Observe logs: Single warehouse allocation
+5. Check frontend: Order status shows PAID → DELIVERING → DELIVERED
 
-### 订单管理
-```
-POST   /api/orders              # 创建订单
-GET    /api/orders              # 查询订单（支持 userId 过滤）
-GET    /api/orders/{id}         # 获取订单详情
-DELETE /api/orders/{id}/cancel  # 取消订单
-```
-
-### 产品管理
-```
-GET  /api/products     # 获取所有产品
-POST /api/products     # 创建产品（管理员）
-```
-
-### 仓库管理
-```
-GET  /api/warehouses        # 获取所有仓库
-POST /api/warehouses        # 创建仓库（管理员）
-GET  /api/warehouses/stock  # 查看库存
-```
-
-### Webhook
-```
-POST /api/webhooks/delivery  # DeliveryCo 回调
-```
-
----
-
-## 🧪 测试场景
-
-### 场景 1：单仓库订单
-1. 登录 `customer` / `COMP5348`
-2. 选择产品，数量 ≤ 单个仓库库存
-3. 下单
-4. 观察日志：✅ Single warehouse allocation
-
-### 场景 2：多仓库订单
-**准备数据：**
+### Scenario 2: Multi-Warehouse Order
+**Prepare data:**
 ```sql
-UPDATE warehouse_stock SET qty = 3 WHERE warehouse_id = 1 AND product_id = 1;
-UPDATE warehouse_stock SET qty = 5 WHERE warehouse_id = 2 AND product_id = 1;
+UPDATE warehouse_stock SET qty = 5 WHERE warehouse_id = 1 AND product_id = 2;
+UPDATE warehouse_stock SET qty = 6 WHERE warehouse_id = 2 AND product_id = 2;
 ```
 
-**测试：**
-1. 订购 10 件 Product 1
-2. 观察日志：✅ Multiple warehouse allocation: 2 warehouses used
+**Test:**
+1. Order 10 units of Product 2
+2. Observe logs: Multiple warehouse allocation: 2 warehouses used
+3. Verify: Stock info displays correct total quantity on product cards
 
-### 场景 3：订单取消 + 退款
-1. 创建订单（支付成功）
-2. 点击 "Cancel"
-3. 观察：
-   - Store 日志：库存回滚
-   - Bank 日志：退款成功
-   - Email 日志：发送 CANCELLED + REFUNDED 邮件
+### Scenario 3: Order Cancellation + Refund
+1. Create order (payment successful)
+2. Click "Cancel" (button disabled after order enters DELIVERING status)
+3. Observe:
+   - Store logs: Stock restored for all warehouses
+   - Bank logs: Refund successful via RabbitMQ
+   - Email logs: CANCELLED + REFUNDED emails sent
+   - Frontend: Notification popup appears
 
-### 场景 4：配送状态通知
-创建订单后，每 5 秒观察 Email 日志：
-- PICKUP 邮件
-- IN_TRANSIT 邮件
-- OUT_FOR_DELIVERY 邮件
-- DELIVERED 邮件
-
----
-
-## 📊 数据库初始化
-
-系统使用 `DataInitializer.java` 自动初始化以下数据：
-
-### 用户
-- customer / COMP5348
-- admin / admin123
-
-### 仓库
-- Warehouse A (Sydney)
-- Warehouse B (Melbourne)
-- Warehouse C (Brisbane)
-
-### 产品
-- Laptop ($1200)
-- Smartphone ($800)
-- Headphones ($150)
-
-### 库存
-每个仓库每个产品初始库存：50
+### Scenario 4: Delivery Status Notifications
+After creating an order, observe:
+- WebSocket notifications pop up on frontend
+- Email logs every second:
+  - PICKUP email
+  - IN_TRANSIT email
+  - OUT_FOR_DELIVERY email
+  - DELIVERED email
+- Frontend status updates: PAID → DELIVERING → DELIVERED
 
 ---
 
-## 🔍 监控和调试
+## Database Initialization
 
-### RabbitMQ 管理界面
+The system uses `DataInitializer.java` in both Store and Bank services to automatically initialize data on startup.
+
+### Store Service DataInitializer
+**File:** `store/src/main/java/com/comp5348/store/util/DataInitializer.java`
+
+#### Users
+- **customer** / COMP5348 (CUSTOMER role)
+- **admin** / admin123 (ADMIN role)
+
+#### Warehouses
+- Sydney Warehouse (Sydney, NSW)
+- Melbourne Warehouse (Melbourne, VIC)
+
+#### Products
+- SK8-001: Professional Skateboard ($199.99)
+- SK8-002: Beginner Skateboard ($79.99)
+- WHL-001: Premium Wheels Set ($49.99)
+- TRK-001: Aluminum Trucks ($89.99)
+- DK-001: Maple Deck ($59.99)
+
+#### Stock
+- **Warehouse 1 (Sydney):** 50 units per product
+- **Warehouse 2 (Melbourne):** 30 units per product
+- Stock is tracked with optimistic locking to prevent overselling
+
+### Bank Service DataInitializer
+**File:** `bank/src/main/java/com/comp5348/bank/util/DataInitializer.java`
+
+#### Bank Accounts
+- **Customer Account** (userId=1): $10,000 initial balance (PERSONAL)
+- **Admin Account** (userId=2): $10,000 initial balance (PERSONAL)
+- **Merchant Account** (userId=0): DumbDumb Skateshop, $0 initial balance (MERCHANT)
+
+---
+
+## Monitoring and Debugging
+
+### RabbitMQ Management Interface
 - URL: http://localhost:15672
-- 用户名/密码: guest/guest
-- 功能：查看队列、消息、消费者状态
+- Username/Password: guest/guest
+- Features: View queues, messages, consumer status
 
-### 日志查看
-所有服务输出详细日志，包括：
-- 订单创建流程
-- 多仓库分配决策
-- 支付/退款状态
-- 配送状态变化
-- 邮件发送记录
-
-### 关键日志示例
-```
-✅ Multiple warehouse allocation successful: 2 warehouses used
-OrderItem created: 7 units from warehouse Warehouse C
-OrderItem created: 3 units from warehouse Warehouse B
-Published refund request for orderId: 2
-Processing email notification for orderId: 1, type: DELIVERED
-```
+### Log Viewing
+All services output detailed logs, including:
+- Order creation flow
+- Multi-warehouse allocation decisions
+- Payment/refund status
+- Delivery status changes
+- Email sending records
 
 ---
 
-## 🛡️ 失败场景处理
+## Failure Scenario Handling
 
-### 1. 支付失败
-- 自动回滚库存
-- 订单状态 → FAILED
-- 发送失败通知邮件
+### 1. Payment Failure
+- Automatically rollback stock
+- Order status → FAILED
+- Send failure notification email
 
-### 2. 库存不足
-- 抛出 `InsufficientStockException`
-- 前端显示错误信息
-- 不创建订单
+### 2. Insufficient Stock
+- Throw `InsufficientStockException`
+- Display error message to frontend
+- Do not create order
 
-### 3. 包裹丢失
-- DeliveryCo 回调 LOST 状态
-- 订单状态 → LOST
-- 发送丢失通知邮件
+### 3. Lost Package
+- DeliveryCo callback with LOST status
+- Order status → LOST
+- Send loss notification email
 
-### 4. 退款失败
-- Bank 捕获异常
-- 发送 REFUND_FAILED 邮件
-- 建议联系客服
+### 4. Refund Failure
+- Bank captures exception
+- Send REFUND_FAILED email
+- Suggest contacting customer service
 
----
-
-## 📚 相关文档
-
-- `MULTI_WAREHOUSE_TEST_GUIDE.md` - 多仓库测试详细指南
-- `EMAIL_NOTIFICATION_STATUS.md` - 邮件通知实现状态
-- `IMPLEMENTATION_COMPLETE.md` - 完整实现报告
-- `REMAINING_TASKS.md` - 剩余任务清单
-
----
-
-## 👥 团队成员
-
-Tutorial-07-Group-04
-
-（在提交时填写实际团队成员信息）
-
----
-
-## 📝 注意事项
-
-1. **首次启动**：确保 PostgreSQL 和 RabbitMQ 都已启动
-2. **数据重置**：使用 `DataInitializer` 或手动清空数据库
-3. **端口冲突**：确保所需端口未被占用
-4. **前端代理**：前端自动代理 `/api` 到 `localhost:8080`
-
----
-
-## 🎯 核心功能完成度
-
-| 功能模块 | 状态 |
-|---------|------|
-| 用户认证 | ✅ 100% |
-| 多仓库分配 | ✅ 100% |
-| Bank 集成 | ✅ 100% |
-| Delivery 集成 | ✅ 100% |
-| Email 集成 | ✅ 100% |
-| RabbitMQ 消息队列 | ✅ 100% |
-| 订单取消/退款 | ✅ 100% |
-| 前端界面 | ✅ 100% |
-
----
-
-## 📞 支持
-
-遇到问题？请参考：
-1. 检查日志输出
-2. 查看 `REMAINING_TASKS.md`
-3. 联系团队成员
-
----
-
-## 📄 License
-
-本项目仅用于 COMP5348 课程作业，不得用于商业用途。
-
----
-
-**最后更新**: 2025-10-30
-
-
-
-
-
-
-
+### 5. Network Issues
+- All HTTP calls have 3-second timeout
+- gRPC connections are retried automatically
+- Message queue ensures eventual consistency
