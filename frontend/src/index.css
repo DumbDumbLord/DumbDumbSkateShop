@@ -249,6 +249,11 @@ code {
   color: #0c5460;
 }
 
+.status-delivering {
+  background: #cfe2ff;
+  color: #084298;
+}
+
 .status-fulfilled {
   background: #d4edda;
   color: #155724;

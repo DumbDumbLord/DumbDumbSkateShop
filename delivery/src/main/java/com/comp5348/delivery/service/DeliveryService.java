@@ -46,7 +46,7 @@ public class DeliveryService {
         this.emailGrpcClient = emailGrpcClient;
         this.storeRestClient = storeRestClient;
 
-        log.info("✅ DeliveryService configured with EmailGrpcClient and StoreRestClient");
+        log.info("DeliveryService configured with EmailGrpcClient and StoreRestClient");
     }
 
     @Transactional
@@ -78,7 +78,7 @@ public class DeliveryService {
         return s;
     }
 
-    /** 每 step-seconds 推进一次；在 application.yml 里配置 */
+    /** Advance all in-progress shipments to the next status periodically */
     @Scheduled(fixedDelayString = "${delivery.step-seconds:5}000")
     public void advanceAll() {
         var inProgress = shipments.findByStatusIn(
@@ -93,7 +93,7 @@ public class DeliveryService {
                 continue;
             }
 
-            // 模拟丢包：本轮跳过一次回调/推进
+            // Simulate delivery loss
             if (random.nextDouble() < lossRate) {
                 log.error("Simulated loss for shipment {} (no callback this tick)", s.getId());
 

@@ -79,6 +79,12 @@ public class DeliveryWebhookService {
                     log.info("Order {} was cancelled, skipping PICKUP notification", o.getId());
                     return;
                 }
+                // Update order status to DELIVERING when pickup starts
+                if (!"DELIVERING".equalsIgnoreCase(o.getStatus()) && !"FULFILLED".equalsIgnoreCase(o.getStatus())) {
+                    o.setStatus("DELIVERING");
+                    orders.save(o);
+                    log.info("Order {} -> DELIVERING (PICKUP)", o.getId());
+                }
                 // 要求: "when DeliveryCo has picked up the goods (and they're now in their depot)"
                 var emailContent = EmailMessageTemplate.getShipmentStatusMessage("PICKUP");
                 sendEmailNotification(o.getId(), "PICKUP", userEmail,
