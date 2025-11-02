@@ -14,6 +14,7 @@ public class RabbitMQConfig {
     // Queue names
     public static final String REFUND_REQUEST_QUEUE = "refund-request-queue";
     public static final String EMAIL_NOTIFICATION_QUEUE = "email-notification-queue";
+    public static final String EMAIL_DLQ = "email-notification-dlq";
 
     // Exchange names
     public static final String ORDER_EXCHANGE = "order-exchange";
@@ -30,7 +31,15 @@ public class RabbitMQConfig {
 
     @Bean
     public Queue emailNotificationQueue() {
-        return QueueBuilder.durable(EMAIL_NOTIFICATION_QUEUE).build();
+        return QueueBuilder.durable(EMAIL_NOTIFICATION_QUEUE)
+                .withArgument("x-dead-letter-exchange", "")
+                .withArgument("x-dead-letter-routing-key", EMAIL_DLQ)
+                .build();
+    }
+    
+    @Bean
+    public Queue emailDlq() {
+        return QueueBuilder.durable(EMAIL_DLQ).build();
     }
 
     @Bean
