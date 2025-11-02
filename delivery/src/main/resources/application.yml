@@ -15,7 +15,7 @@ spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:DumbDumbSkateshop}
     username: ${DB_USER:postgres}
-    password: ${DB_PASS:5348}
+    password: ${DB_PASS:20010913qly}
 
   jpa:
     defer-datasource-initialization: true
@@ -34,6 +34,6 @@ spring:
 
 delivery:
   callback-url: http://localhost:8080/api/webhooks/delivery
-  step-seconds: ${DELIVERY_STEP_SECONDS:5}     # 每步推进秒数
-  loss-rate: ${DELIVERY_LOSS_RATE:0.05}        # 丢包概率（0~1）
+  step-seconds: ${DELIVERY_STEP_SECONDS:10}
+  loss-rate: ${DELIVERY_LOSS_RATE:0.05}
   http-timeout-ms: 3000
