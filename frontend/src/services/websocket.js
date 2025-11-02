@@ -21,14 +21,11 @@ class WebSocketService {
     const socket = new SockJS(`${serverUrl}/ws`);
     this.client = new Client({
       webSocketFactory: () => socket,
-      debug: (str) => {
-        console.log('STOMP:', str);
-      },
+      debug: () => {},
       reconnectDelay: 5000,
       heartbeatIncoming: 4000,
       heartbeatOutgoing: 4000,
       onConnect: () => {
-        console.log('WebSocket connected');
         this.isConnected = true;
         this.reconnectAttempts = 0;
         
@@ -38,12 +35,11 @@ class WebSocketService {
           (message) => {
             try {
               const data = JSON.parse(message.body);
-              console.log('Received notification:', data);
               if (onMessage) {
                 onMessage(data);
               }
             } catch (error) {
-              console.error('Failed to parse WebSocket message:', error);
+              // Failed to parse WebSocket message
             }
           }
         );
@@ -51,25 +47,20 @@ class WebSocketService {
         this.subscriptions.set(`/topic/notifications/${userId}`, subscription);
       },
       onDisconnect: () => {
-        console.log('WebSocket disconnected');
         this.isConnected = false;
       },
       onStompError: (frame) => {
-        console.error('WebSocket STOMP error:', frame);
         if (onError) {
           onError(frame);
         }
       },
       onWebSocketClose: () => {
-        console.log('WebSocket closed, attempting to reconnect...');
         this.isConnected = false;
         this.reconnectAttempts++;
         if (this.reconnectAttempts < this.maxReconnectAttempts) {
           setTimeout(() => {
             this.connect(userId, onMessage, onError);
           }, 5000);
-        } else {
-          console.error('Max reconnect attempts reached');
         }
       }
     });
@@ -87,7 +78,6 @@ class WebSocketService {
       
       this.client.deactivate();
       this.isConnected = false;
-      console.log('WebSocket disconnected');
     }
   }
 

@@ -15,7 +15,7 @@ public class RestClientConfig {
     RestClient restClient(@Value("${store.http-timeout-ms:3000}") int timeoutMs) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
 
-        // 你的 Spring 版本如果没有 Duration 重载，就把下面两行改成 setConnectTimeout(timeoutMs) / setReadTimeout(timeoutMs)
+        // If your Spring version doesn't have Duration overload, change these two lines to setConnectTimeout(timeoutMs) / setReadTimeout(timeoutMs)
         factory.setConnectTimeout(Duration.ofMillis(timeoutMs));
         factory.setReadTimeout(Duration.ofMillis(timeoutMs));
 

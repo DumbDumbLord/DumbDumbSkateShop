@@ -13,12 +13,12 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation(project(":common"))
 
-    // gRPC 核心依赖
+    // gRPC 
     implementation("io.grpc:grpc-netty-shaded:1.60.0")
     implementation("io.grpc:grpc-protobuf:1.60.0")
     implementation("io.grpc:grpc-stub:1.60.0")
 
-    // ✅ gRPC Spring Boot Starter（客户端+服务端）
+    // gRPC Spring Boot Starter
     implementation("net.devh:grpc-client-spring-boot-starter:2.14.0.RELEASE")
     implementation("net.devh:grpc-server-spring-boot-starter:2.14.0.RELEASE")
 

@@ -20,7 +20,7 @@ public class OrderController {
             @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @RequestParam(value="bankMock", required=false) String bankMock,
             @Valid @RequestBody CreateOrderRequest req) throws InterruptedException {
-        // 如果没有传userId，使用默认的演示用户ID=1
+        // If userId is not provided, use default demo user ID=1
         Long actualUserId = userId != null ? userId : 1L;
         OrderView view = orders.placeSingleItem(actualUserId, req.productId(), req.quantity(), key, bankMock);
         return ResponseEntity.ok(view);

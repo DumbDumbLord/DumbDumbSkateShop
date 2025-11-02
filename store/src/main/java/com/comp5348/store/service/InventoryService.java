@@ -22,7 +22,7 @@ public class InventoryService {
     private final WarehouseStockRepository stocks;
     public InventoryService(WarehouseStockRepository stocks) { this.stocks = stocks; }
 
-    /** 单仓分配（优先尝试） */
+    /** Single warehouse allocation (preferred attempt) */
     @Transactional
     public WarehouseStock reserveSingle(Long productId, int qty) {
         WarehouseStock s = stocks
@@ -33,26 +33,26 @@ public class InventoryService {
     }
 
     /**
-     * 智能库存分配：优先单仓库，不足时自动多仓库组合
+     * Smart inventory allocation: prefer single warehouse, automatically combine multiple warehouses when insufficient
      */
     @Transactional
     public List<WarehouseAllocation> reserveStock(Long productId, int qty) {
         log.info("Attempting to reserve {} units of product {}", qty, productId);
 
-        // 1️⃣ 检查总库存是否足够
+        // Check if total stock is sufficient
         int totalAvailable = getTotalAvailable(productId);
         if (totalAvailable < qty) {
-            log.error("❌ Insufficient total stock: need {}, available {}", qty, totalAvailable);
+            log.error("Insufficient total stock: need {}, available {}", qty, totalAvailable);
             throw new InsufficientStockException(productId, totalAvailable, qty);
         }
 
-        // 2️⃣ 优先尝试单仓库履约
+        // Prefer single warehouse fulfillment
         WarehouseStock single = stocks
                 .findFirstByProductIdAndQuantityGreaterThanEqualOrderByQuantityDesc(productId, qty)
                 .orElse(null);
 
         if (single != null) {
-            log.info("✅ Single warehouse fulfillment possible: {} (available: {})",
+            log.info("Single warehouse fulfillment possible: {} (available: {})",
                     single.getWarehouse().getName(), single.getQuantity());
             single.setQuantity(single.getQuantity() - qty);
             stocks.save(single);
@@ -67,17 +67,17 @@ public class InventoryService {
             return allocations;
         }
 
-        // 3️⃣ 单仓库不足 → 启用多仓分配
+        // Single warehouse insufficient -> enable multi-warehouse allocation
         log.info("Single warehouse insufficient, attempting multiple warehouse allocation...");
         return reserveFromMultiple(productId, qty);
     }
 
     /**
-     * 多仓库组合分配（贪心算法）
+     * Multi-warehouse combination allocation (greedy algorithm)
      */
     @Transactional
     public List<WarehouseAllocation> reserveFromMultiple(Long productId, int qty) {
-        // 获取所有有库存的仓库，按库存量降序排序
+        // Get all warehouses with stock, sorted by quantity in descending order
         List<WarehouseStock> availableStocks = stocks.findAll().stream()
                 .filter(s -> s.getProduct().getId().equals(productId) && s.getQuantity() > 0)
                 .sorted(Comparator.comparing(WarehouseStock::getQuantity).reversed())
@@ -95,7 +95,7 @@ public class InventoryService {
             throw new InsufficientStockException(productId, totalAvailable, qty);
         }
 
-        // 贪心分配
+        // Greedy allocation
         List<WarehouseAllocation> allocations = new ArrayList<>();
         int remaining = qty;
 
@@ -123,11 +123,11 @@ public class InventoryService {
             throw new InsufficientStockException(productId, totalAvailable - remaining, qty);
         }
 
-        log.info("✅ Multiple warehouse allocation successful: {} warehouses used", allocations.size());
+        log.info("Multiple warehouse allocation successful: {} warehouses used", allocations.size());
         return allocations;
     }
 
-    /** 获取总可用库存 */
+    /** Get total available stock */
     public int getTotalAvailable(Long productId) {
         return stocks.findAll().stream()
                 .filter(s -> s.getProduct().getId().equals(productId))
@@ -135,7 +135,7 @@ public class InventoryService {
                 .sum();
     }
 
-    /** 取消订单时回滚库存 */
+    /** Rollback inventory when order is cancelled */
     @Transactional
     public void restockMultiple(List<WarehouseAllocation> allocations) {
         log.info("Restocking {} warehouse allocations", allocations.size());
@@ -157,12 +157,12 @@ public class InventoryService {
     }
 
 
-        /** 获取所有库存记录 */
+        /** Get all stock records */
     public List<WarehouseStock> findAllStocks() {
         return stocks.findAll();
     }
 
-    /** 获取指定产品的库存分布 */
+    /** Get stock distribution for a specific product */
     public List<WarehouseStock> findStocksByProduct(Long productId) {
         return stocks.findAll().stream()
                 .filter(s -> s.getProduct().getId().equals(productId))

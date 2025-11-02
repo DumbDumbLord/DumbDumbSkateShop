@@ -63,7 +63,6 @@ function Register() {
       login(userData);
       navigate('/user');
     } catch (err) {
-      console.error('Registration error:', err);
       if (err.response?.data?.error) {
         setError(err.response.data.error);
       } else if (err.response?.status === 400) {
@@ -80,18 +79,9 @@ function Register() {
 
   return (
     <div className="container">
-      <div style={{ 
-        maxWidth: '400px', 
-        margin: '80px auto',
-        background: 'white',
-        padding: '40px',
-        borderRadius: '12px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.15)'
-      }}>
-        <h1 className="text-center mb-4" style={{ color: '#667eea' }}>
-          🛹 DumbDumb Skateshop
-        </h1>
-        <h2 className="text-center mb-4" style={{ fontSize: '20px', color: '#6c757d' }}>
+      <div className="register-container">
+        <h1 className="text-center mb-4">🛹 DumbDumb Skateshop</h1>
+        <h2 className="text-center mb-4 text-secondary" style={{ fontSize: '24px' }}>
           Create Your Account
         </h2>
 
@@ -154,44 +144,24 @@ function Register() {
 
           <button 
             type="submit" 
-            className="btn btn-primary" 
-            style={{ width: '100%' }}
+            className="btn btn-primary btn-full"
             disabled={loading}
           >
             {loading ? 'Creating Account...' : 'Register'}
           </button>
         </form>
 
-        <div style={{ 
-          marginTop: '24px', 
-          textAlign: 'center',
-          padding: '16px',
-          background: '#f8f9fa',
-          borderRadius: '8px'
-        }}>
-          <p style={{ fontSize: '14px', color: '#6c757d' }}>
+        <div className="register-link-section">
+          <p>
             Already have an account?{' '}
-            <Link 
-              to="/login" 
-              style={{ 
-                color: '#667eea', 
-                textDecoration: 'none',
-                fontWeight: '600'
-              }}
-            >
+            <Link to="/login">
               Login here
             </Link>
           </p>
         </div>
 
-        <div style={{ 
-          marginTop: '16px',
-          padding: '12px',
-          background: '#fff3cd',
-          borderRadius: '8px',
-          border: '1px solid #ffeaa7'
-        }}>
-          <p style={{ fontSize: '12px', color: '#856404', margin: 0 }}>
+        <div className="demo-tip">
+          <p>
             💡 <strong>Demo Account:</strong> username: <code>customer</code> / password: <code>COMP5348</code>
           </p>
         </div>

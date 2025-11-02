@@ -15,10 +15,10 @@ public class Warehouse {
 
     private String location;
 
-    // --- JPA 必需无参构造 ---
+    // --- JPA required no-arg constructor ---
     public Warehouse() {}
 
-    // --- 可选便捷构造 ---
+    // --- Optional convenience constructor ---
     public Warehouse(String name, String location) {
         this.name = name;
         this.location = location;
@@ -29,7 +29,7 @@ public class Warehouse {
         return id;
     }
 
-    public void setId(Long id) {  // 一般不手动设置，保留以兼容
+    public void setId(Long id) {  // Generally not manually set, kept for compatibility
         this.id = id;
     }
 

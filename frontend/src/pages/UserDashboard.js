@@ -31,7 +31,7 @@ function UserDashboard() {
         }
       }
     } catch (e) {
-      console.error('Failed to load notifications from localStorage on init:', e);
+      // Failed to load notifications
     }
     return [];
   });
@@ -57,7 +57,6 @@ function UserDashboard() {
           setNotifications([]);
         }
       } catch (e) {
-        console.error('Failed to load notifications from localStorage:', e);
         setNotifications([]);
       }
     } else {
@@ -71,7 +70,7 @@ function UserDashboard() {
       try {
         localStorage.setItem(`notifications_${user.userId}`, JSON.stringify(notifications));
       } catch (e) {
-        console.error('Failed to save notifications to localStorage:', e);
+        // Failed to save notifications
       }
     }
   }, [notifications, user]);
@@ -131,7 +130,7 @@ function UserDashboard() {
           }
         },
         (error) => {
-          console.error('WebSocket error:', error);
+          // WebSocket error
         }
       );
 
@@ -156,19 +155,15 @@ function UserDashboard() {
       const response = await warehousesAPI.getAllStocks();
       setStocks(response.data);
     } catch (error) {
-      console.error('Failed to load stocks:', error);
       // Don't show error message as stock loading failure shouldn't block the user
     }
   };
 
   const loadOrders = async () => {
     try {
-      console.log('Loading orders for user:', user.userId);
       const response = await ordersAPI.getAll(user.userId);
-      console.log('Orders loaded:', response.data);
       setOrders(response.data);
     } catch (error) {
-      console.error('Failed to load orders:', error);
       showMessage('error', 'Failed to load orders');
     }
   };
@@ -191,23 +186,15 @@ function UserDashboard() {
 
     setLoading(true);
     try {
-      console.log('Placing order:', {
-        productId: selectedProduct.id,
-        quantity: quantity,
-        userId: user.userId
-      });
-      
       const response = await ordersAPI.create(selectedProduct.id, quantity);
-      console.log('Order created:', response.data);
       
       showMessage('success', `Order #${response.data.orderId} placed successfully!`);
       setSelectedProduct(null);
       setQuantity(1);
       
-      // 重新加载订单列表和库存（下单后库存会减少）
+      // Reload orders and stock after placing order
       await Promise.all([loadOrders(), loadStocks()]);
     } catch (error) {
-      console.error('Failed to place order:', error);
       if (error.code === 'ERR_NETWORK' || !error.response) {
         showMessage('error', 'Cannot connect to server. Please check backend is running.');
       } else if (error.response?.data?.message) {
@@ -231,7 +218,7 @@ function UserDashboard() {
     try {
       await ordersAPI.cancel(orderId);
       showMessage('success', 'Order cancelled successfully!');
-      // 取消订单后刷新订单列表和库存（库存会恢复）
+      // Reload orders and stock after cancellation
       await Promise.all([loadOrders(), loadStocks()]);
     } catch (error) {
       showMessage('error', error.response?.data?.message || 'Failed to cancel order');
@@ -280,7 +267,7 @@ function UserDashboard() {
       try {
         localStorage.removeItem(`notifications_${user.userId}`);
       } catch (e) {
-        console.error('Failed to clear notifications from localStorage:', e);
+        // Failed to clear notifications
       }
     }
   };
@@ -296,8 +283,8 @@ function UserDashboard() {
       
       <div className="header">
         <h1>🛹 DumbDumb Skateshop</h1>
-        <div className="flex" style={{ alignItems: 'center' }}>
-          <span style={{ marginRight: '16px', color: '#6c757d' }}>
+        <div className="flex">
+          <span className="text-secondary" style={{ marginRight: '16px' }}>
             Welcome, <strong>{user.username}</strong>
           </span>
           <NotificationBell
@@ -318,12 +305,12 @@ function UserDashboard() {
           </div>
         )}
 
-        <div className="nav" style={{ marginBottom: '24px', background: 'white', padding: '12px', borderRadius: '8px' }}>
+        <div className="nav mb-4">
           <button 
             onClick={() => setActiveTab('products')}
             style={{ 
-              background: activeTab === 'products' ? '#667eea' : 'transparent',
-              color: activeTab === 'products' ? 'white' : '#667eea'
+              background: activeTab === 'products' ? 'var(--apple-blue)' : 'transparent',
+              color: activeTab === 'products' ? 'white' : 'var(--apple-blue)'
             }}
           >
             Browse Products
@@ -331,8 +318,8 @@ function UserDashboard() {
           <button 
             onClick={() => setActiveTab('orders')}
             style={{ 
-              background: activeTab === 'orders' ? '#667eea' : 'transparent',
-              color: activeTab === 'orders' ? 'white' : '#667eea'
+              background: activeTab === 'orders' ? 'var(--apple-blue)' : 'transparent',
+              color: activeTab === 'orders' ? 'white' : 'var(--apple-blue)'
             }}
           >
             My Orders
@@ -341,24 +328,19 @@ function UserDashboard() {
 
         {activeTab === 'products' && (
           <div>
-            <h2 style={{ marginBottom: '16px', color: '#333' }}>Available Products</h2>
+            <h2>Available Products</h2>
             
             {selectedProduct && (
-              <div className="card" style={{ background: '#f8f9fa', marginBottom: '20px' }}>
+              <div className="card mb-4" style={{ background: 'var(--apple-bg-secondary)' }}>
                 <h3>Place Order</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '16px', alignItems: 'end' }}>
+                <div className="grid-cols-2">
                   <div>
                     <p><strong>{selectedProduct.name}</strong></p>
                     <p>Price: ${selectedProduct.price}</p>
-                    <p style={{ 
-                      fontSize: '14px', 
-                      color: getTotalStock(selectedProduct.id) > 0 ? '#28a745' : '#dc3545',
-                      fontWeight: 'bold',
-                      marginTop: '4px'
-                    }}>
+                    <p className={`stock-info ${getTotalStock(selectedProduct.id) > 0 ? 'stock-available' : 'stock-out'}`}>
                       Available Stock: {getTotalStock(selectedProduct.id)}
                     </p>
-                    <div className="form-group" style={{ marginTop: '12px' }}>
+                    <div className="form-group mt-4">
                       <label>Quantity</label>
                       <input
                         type="number"
@@ -368,11 +350,11 @@ function UserDashboard() {
                         onChange={(e) => setQuantity(parseInt(e.target.value))}
                       />
                     </div>
-                    <p style={{ marginTop: '8px', fontSize: '18px', fontWeight: 'bold', color: '#667eea' }}>
+                    <p style={{ marginTop: '8px', fontSize: '24px', fontWeight: 600, color: 'var(--apple-blue)', letterSpacing: '-0.022em' }}>
                       Total: ${(selectedProduct.price * quantity).toFixed(2)}
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div className="flex">
                     <button onClick={handlePlaceOrder} className="btn btn-success" disabled={loading}>
                       {loading ? 'Processing...' : 'Place Order'}
                     </button>
@@ -392,18 +374,13 @@ function UserDashboard() {
                     <div className="sku">SKU: {product.sku}</div>
                     <h3>{product.name}</h3>
                     <div className="price">${product.price}</div>
-                    <div style={{ 
-                      marginTop: '8px', 
-                      fontSize: '14px', 
-                      color: totalStock > 0 ? '#28a745' : '#dc3545',
-                      fontWeight: 'bold'
-                    }}>
+                    <div className={`stock-info ${totalStock > 0 ? 'stock-available' : 'stock-out'}`}>
                       Stock: {totalStock > 0 ? `${totalStock} available` : 'Out of stock'}
                     </div>
                     <button 
                       onClick={() => setSelectedProduct(product)}
                       className="btn btn-primary"
-                      style={{ width: '100%', marginTop: '8px' }}
+                      style={{ width: '100%', marginTop: '12px' }}
                       disabled={totalStock === 0}
                     >
                       {totalStock > 0 ? 'Select to Order' : 'Out of Stock'}
@@ -423,7 +400,7 @@ function UserDashboard() {
 
         {activeTab === 'orders' && (
           <div>
-            <h2 style={{ marginBottom: '16px', color: '#333' }}>My Orders</h2>
+            <h2>My Orders</h2>
             
             {orders.length > 0 ? (
               <div className="card">

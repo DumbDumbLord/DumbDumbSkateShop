@@ -1,7 +1,7 @@
 package com.comp5348.store.dto;
 
 /**
- * 仓库分配信息 - 表示从某个仓库分配的库存
+ * Warehouse allocation information - represents inventory allocated from a warehouse
  */
 public record WarehouseAllocation(
     Long warehouseId,

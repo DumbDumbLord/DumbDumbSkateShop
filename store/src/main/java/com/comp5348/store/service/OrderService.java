@@ -54,7 +54,7 @@ public class OrderService {
         log.info("=== Creating Order (Multi-Warehouse Support) ===");
         log.info("UserId: {}, ProductId: {}, Quantity: {}, IdempotencyKey: {}", userId, productId, qty, idemKey);
 
-        // 幂等处理：若重复提交则直接返回原订单
+        // Idempotency: if duplicate submission, return the original order
         Optional<Order> existed = orders.findByIdempotencyKey(idemKey);
         if (existed.isPresent()) {
             log.info("Order already exists with idempotency key: {}", idemKey);
@@ -66,18 +66,18 @@ public class OrderService {
 
         log.info("Product found: {} - {}", product.getId(), product.getName());
 
-        // 1️⃣ 智能库存分配
+        // Smart inventory allocation
         List<WarehouseAllocation> allocations;
         try {
-            Thread.sleep(3000); // 模拟业务延迟
+            Thread.sleep(3000); // Simulate business delay
             allocations = inventory.reserveStock(productId, qty);
-            log.info("✅ Stock allocated from {} warehouse(s)", allocations.size());
+            log.info("Stock allocated from {} warehouse(s)", allocations.size());
         } catch (Exception e) {
-            log.error("❌ Stock allocation failed: {}", e.getMessage());
+            log.error("Stock allocation failed: {}", e.getMessage());
             throw e;
         }
 
-        // 2️⃣ 创建订单
+        // Create order
         BigDecimal total = product.getPrice().multiply(BigDecimal.valueOf(qty));
         Order o = new Order();
         o.setUserId(userId);
@@ -87,7 +87,7 @@ public class OrderService {
         orders.save(o);
         log.info("Order created with ID: {}, Total: {}", o.getId(), total);
 
-        // 3️⃣ 保存每个仓库的 OrderItem
+        // Save OrderItem for each warehouse
         for (WarehouseAllocation allocation : allocations) {
             OrderItem item = new OrderItem();
             item.setOrder(o);
@@ -101,7 +101,7 @@ public class OrderService {
                     allocation.quantity(), allocation.warehouseName(), allocation.warehouseStockId());
         }
 
-        // 4️⃣ 调用银行支付
+        // Call bank payment API
         boolean paid = false;
         try {
             log.info("Calling bank payment API for user {} ...", userId);
@@ -112,7 +112,7 @@ public class OrderService {
         }
 
         if (!paid) {
-            // 支付失败 → 回滚库存 + 邮件通知
+            // Payment failed -> rollback inventory + send email notification
             log.warn("Payment failed, restocking {} warehouse(s) and marking order as FAILED", allocations.size());
             inventory.restockMultiple(allocations);
             o.setStatus("FAILED");
@@ -129,12 +129,12 @@ public class OrderService {
             return new OrderView(o.getId(), o.getStatus(), o.getTotalAmount(), allocations);
         }
 
-        // 5️⃣ 支付成功 → 更新状态为 PAID
+        // Payment successful -> update status to PAID
         o.setStatus("PAID");
         orders.save(o);
-        log.info("✅ Order {} status updated to PAID", o.getId());
+        log.info("Order {} status updated to PAID", o.getId());
 
-        // 6️⃣ 邮件通知用户
+        // Email notification to user
         String userEmail = getUserEmail(userId);
         var emailContent = EmailMessageTemplate.getOrderStatusMessage("PAID");
         EmailNotification emailNotification = new EmailNotification(
@@ -142,25 +142,25 @@ public class OrderService {
         );
         messagePublisher.publishEmailNotification(emailNotification);
 
-        // 7️⃣ 发货任务（仅限订单已付款）
+        // Shipment task (only for paid orders)
         if ("PAID".equals(o.getStatus())) {
             try {
                 log.info("Creating multi-warehouse shipment for PAID order {} ({} warehouse(s))",
                         o.getId(), allocations.size());
                 delivery.createMultiWarehouseShipment(o.getId(), allocations, productId);
-                log.info("✅ Multi-warehouse shipment created successfully for order {}", o.getId());
+                log.info("Multi-warehouse shipment created successfully for order {}", o.getId());
             } catch (Exception e) {
-                log.error("❌ Failed to create multi-warehouse shipment for order {}: {}", o.getId(), e.getMessage(), e);
+                log.error("Failed to create multi-warehouse shipment for order {}: {}", o.getId(), e.getMessage(), e);
             }
         } else {
-            log.warn("⚠️ Skipping shipment creation for non-PAID order {} (current status: {})",
+            log.warn("Skipping shipment creation for non-PAID order {} (current status: {})",
                     o.getId(), o.getStatus());
         }
 
         log.info("=== Order creation completed - Order ID: {}, Warehouses: {} ===",
                 o.getId(), allocations.size());
 
-        // ✅ 返回带分配详情的 OrderView
+        // return the order view with the allocations
         return new OrderView(o.getId(), o.getStatus(), o.getTotalAmount(), allocations);
     }
 
@@ -257,7 +257,7 @@ public class OrderService {
         return new OrderView(order.getId(), order.getStatus(), order.getTotalAmount(), null);
     }
 
-    // 辅助方法
+    // Helper methods
     private OrderView toView(Order o) {
         return new OrderView(o.getId(), o.getStatus(), o.getTotalAmount(), null);
     }

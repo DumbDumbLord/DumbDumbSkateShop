@@ -28,7 +28,6 @@ function Login() {
         navigate('/user');
       }
     } catch (err) {
-      console.error('Login error:', err);
       if (err.code === 'ERR_NETWORK' || !err.response) {
         setError('Cannot connect to server. Please make sure backend is running on port 8080.');
       } else if (err.response?.status === 401) {
@@ -59,7 +58,6 @@ function Login() {
         navigate('/user');
       }
     } catch (err) {
-      console.error('Login error:', err);
       if (err.code === 'ERR_NETWORK' || !err.response) {
         setError('Cannot connect to server. Please make sure backend is running on port 8080.');
       } else if (err.response?.status === 401) {
@@ -74,18 +72,9 @@ function Login() {
 
   return (
     <div className="container">
-      <div style={{ 
-        maxWidth: '400px', 
-        margin: '100px auto',
-        background: 'white',
-        padding: '40px',
-        borderRadius: '12px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.15)'
-      }}>
-        <h1 className="text-center mb-4" style={{ color: '#667eea' }}>
-          🛹 DumbDumb Skateshop
-        </h1>
-        <h2 className="text-center mb-4" style={{ fontSize: '20px', color: '#6c757d' }}>
+      <div className="login-container">
+        <h1 className="text-center mb-4">🛹 DumbDumb Skateshop</h1>
+        <h2 className="text-center mb-4 text-secondary" style={{ fontSize: '24px' }}>
           Login to Continue
         </h2>
 
@@ -120,52 +109,34 @@ function Login() {
 
           <button 
             type="submit" 
-            className="btn btn-primary" 
-            style={{ width: '100%' }}
+            className="btn btn-primary btn-full"
             disabled={loading}
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
         </form>
 
-        <div style={{ 
-          marginTop: '24px', 
-          textAlign: 'center',
-          padding: '16px',
-          background: '#f8f9fa',
-          borderRadius: '8px'
-        }}>
-          <p style={{ fontSize: '14px', color: '#6c757d' }}>
+        <div className="login-link-section">
+          <p>
             Don't have an account?{' '}
-            <Link 
-              to="/register" 
-              style={{ 
-                color: '#667eea', 
-                textDecoration: 'none',
-                fontWeight: '600'
-              }}
-            >
+            <Link to="/register">
               Register here
             </Link>
           </p>
         </div>
 
-        <div style={{ marginTop: '16px', padding: '16px', background: '#f8f9fa', borderRadius: '8px' }}>
-          <p style={{ fontSize: '14px', marginBottom: '12px', color: '#6c757d', fontWeight: '600' }}>
-            Quick Login:
-          </p>
-          <div style={{ display: 'flex', gap: '8px', flexDirection: 'column' }}>
+        <div className="quick-login-section">
+          <p>Quick Login:</p>
+          <div className="quick-login-buttons">
             <button 
               className="btn btn-secondary" 
               onClick={() => handleQuickLogin('customer', 'COMP5348')}
-              style={{ width: '100%', fontSize: '12px' }}
             >
               Customer (customer / COMP5348)
             </button>
             <button 
               className="btn btn-secondary" 
               onClick={() => handleQuickLogin('admin', 'admin123')}
-              style={{ width: '100%', fontSize: '12px' }}
             >
               Admin (admin / admin123)
             </button>

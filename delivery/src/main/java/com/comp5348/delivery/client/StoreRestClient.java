@@ -30,7 +30,7 @@ public class StoreRestClient {
     }
     
     /**
-     * 获取订单状态
+     * Get order status
      */
     public Optional<String> getOrderStatus(Long orderId) {
         try {
@@ -60,21 +60,21 @@ public class StoreRestClient {
     }
     
     /**
-     * 检查订单是否已支付
+     * Check if order is paid
      */
     public boolean isPaid(Long orderId) {
         return getOrderStatus(orderId).map("PAID"::equals).orElse(false);
     }
     
     /**
-     * 检查订单是否已取消
+     * Check if order is cancelled
      */
     public boolean isOrderCancelled(Long orderId) {
         return getOrderStatus(orderId).map(status -> "CANCELLED".equalsIgnoreCase(status)).orElse(false);
     }
     
     /**
-     * 获取订单信息（userId, totalAmount, email）
+     * Get order info (userId, totalAmount, email)
      */
     public Optional<OrderInfo> getOrderInfo(Long orderId) {
         try {
@@ -94,7 +94,7 @@ public class StoreRestClient {
                 String email = (String) response.get("email");
                 
                 OrderInfo info = new OrderInfo(userId, totalAmount, email);
-                log.info("✅ Found order info for order {}: userId={}, amount={}, email={}", 
+                log.info("Found order info for order {}: userId={}, amount={}, email={}", 
                         orderId, info.userId(), info.totalAmount(), info.email());
                 return Optional.of(info);
             } else {
@@ -109,7 +109,7 @@ public class StoreRestClient {
     }
     
     /**
-     * 更新订单状态
+     * Update order status
      */
     public boolean updateOrderStatus(Long orderId, String status) {
         try {

@@ -16,9 +16,9 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * 一次性补丁：为已存在的账户添加初始存款记录
- * 使用方法：启动时添加 --spring.profiles.active=patch
- * 例如：gradle bootRun --args='--spring.profiles.active=patch'
+ * One-time patch: Add initial deposit record for existing accounts
+ * Usage: Add --spring.profiles.active=patch when starting
+ * Example: gradle bootRun --args='--spring.profiles.active=patch'
  */
 @Component
 @Profile("patch")
@@ -43,13 +43,13 @@ public class DepositPatcher {
         for (BankAccount account : allAccounts) {
             String idemKey = "INITIAL-DEPOSIT-" + account.getAccountNumber();
             
-            // 检查是否已经有初始存款记录
+            // Check if initial deposit record already exists
             if (txnRepo.findByIdempotencyKey(idemKey).isPresent()) {
                 log.info("Account {} already has initial deposit record, skipping", account.getAccountNumber());
                 continue;
             }
             
-            // 如果账户余额大于0，但没有初始存款记录，则补充
+            // If account balance is greater than 0 but no initial deposit record exists, supplement it
             if (account.getBalance().compareTo(BigDecimal.ZERO) > 0) {
                 PaymentTxn txn = new PaymentTxn();
                 txn.setType(TxType.DEPOSIT);
@@ -64,7 +64,7 @@ public class DepositPatcher {
                 
                 txnRepo.save(txn);
                 
-                log.info("✅ Added initial deposit record for account {}: balance={}", 
+                log.info("Added initial deposit record for account {}: balance={}", 
                         account.getAccountNumber(), account.getBalance());
             } else {
                 log.info("Account {} has zero balance, no deposit record needed", account.getAccountNumber());

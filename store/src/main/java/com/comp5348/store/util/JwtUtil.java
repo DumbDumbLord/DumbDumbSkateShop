@@ -42,7 +42,7 @@ public class JwtUtil {
     }
 
     /**
-     * 生成jtw
+     * Create JWT with custom expiration time
      * @param subject Data to be stored in the token (JSON format)
      * @param ttlMillis Token expiration time in milliseconds
      */

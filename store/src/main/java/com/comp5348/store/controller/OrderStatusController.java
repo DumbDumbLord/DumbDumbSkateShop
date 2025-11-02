@@ -13,8 +13,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * REST API 端点 - 作为 gRPC 的备用方案
- * 提供订单状态查询功能
+ * REST API endpoint - as backup for gRPC
+ * Provides order status query functionality
  */
 @RestController
 @RequestMapping("/api/internal/orders")
@@ -30,7 +30,7 @@ public class OrderStatusController {
     }
     
     /**
-     * 获取订单状态
+     * Get order status
      * GET /api/internal/orders/{orderId}/status
      */
     @GetMapping("/{orderId}/status")
@@ -52,7 +52,7 @@ public class OrderStatusController {
     }
     
     /**
-     * 获取订单详细信息（包括用户邮箱）
+     * Get order details (including user email)
      * GET /api/internal/orders/{orderId}/info
      */
     @GetMapping("/{orderId}/info")
@@ -83,7 +83,7 @@ public class OrderStatusController {
     }
     
     /**
-     * 更新订单状态
+     * Update order status
      * PUT /api/internal/orders/{orderId}/status
      */
     @PutMapping("/{orderId}/status")

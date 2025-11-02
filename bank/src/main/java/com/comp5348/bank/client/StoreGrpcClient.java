@@ -32,7 +32,7 @@ public class StoreGrpcClient {
                 storeServiceStub.getUserEmailByOrderId(request);
             
             if (response.getFound()) {
-                log.info("✅ Found email for order {}: {}", orderId, response.getEmail());
+                log.info("Found email for order {}: {}", orderId, response.getEmail());
                 return Optional.of(response.getEmail());
             } else {
                 log.warn("No email found for order: {}", orderId);

@@ -63,7 +63,7 @@ public class AuthService {
         user.setRole(role);
         User savedUser = userRepository.save(user);
         
-        // 创建银行账户 - 给予初始余额 $10,000
+        // Create bank account - grant initial balance of $10,000
         try {
             boolean accountCreated = bankClient.createBankAccount(
                 savedUser.getId(), 
@@ -71,12 +71,12 @@ public class AuthService {
                 new java.math.BigDecimal("10000.00")
             );
             if (accountCreated) {
-                log.info("✅ Bank account created for user: {} (ID: {})", username, savedUser.getId());
+                log.info("Bank account created for user: {} (ID: {})", username, savedUser.getId());
             } else {
-                log.warn("⚠️ Failed to create bank account for user: {} (ID: {})", username, savedUser.getId());
+                log.warn("Failed to create bank account for user: {} (ID: {})", username, savedUser.getId());
             }
         } catch (Exception e) {
-            log.error("❌ Error creating bank account for user {}: {}", username, e.getMessage(), e);
+            log.error("Error creating bank account for user {}: {}", username, e.getMessage(), e);
         }
         
         return savedUser;
@@ -99,7 +99,7 @@ public class AuthService {
         String userId = user.getId().toString();
         String jwt = JwtUtil.createJWT(userId);
 
-        log.info("✅ Registered user: {} (ID: {}), jwt: {}", username, userId, jwt);
+        log.info("Registered user: {} (ID: {}), jwt: {}", username, userId, jwt);
 
 
         return Optional.of(new LoginResponse(
