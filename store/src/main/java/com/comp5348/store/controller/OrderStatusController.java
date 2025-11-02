@@ -18,7 +18,6 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/internal/orders")
-@CrossOrigin(origins = "*")
 public class OrderStatusController {
     private static final Logger log = LoggerFactory.getLogger(OrderStatusController.class);
     

@@ -12,10 +12,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * REST 客户端 - 作为 gRPC 的备用方案
- * 使用 HTTP REST API 与 Store 服务通信
- */
 @Component
 public class StoreRestClient {
     private static final Logger log = LoggerFactory.getLogger(StoreRestClient.class);
@@ -50,7 +46,7 @@ public class StoreRestClient {
             
             if (response != null && Boolean.TRUE.equals(response.get("found"))) {
                 String status = (String) response.get("status");
-                log.info("✅ Found status for order {}: {}", orderId, status);
+                log.info("Found status for order {}: {}", orderId, status);
                 return Optional.of(status);
             } else {
                 log.warn("No order found: {}", orderId);
