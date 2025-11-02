@@ -122,6 +122,13 @@ function UserDashboard() {
               loadOrders();
             }, 800);
           }
+          
+          // If PAID, refresh after 1 second to show DELIVERING status
+          if (data.status && data.status.toUpperCase() === 'PAID') {
+            setTimeout(() => {
+              loadOrders();
+            }, 1000);
+          }
         },
         (error) => {
           console.error('WebSocket error:', error);
@@ -237,7 +244,7 @@ function UserDashboard() {
     const statusMap = {
       'CREATED': 'status-created',
       'PAID': 'status-paid',
-      'DELIVERING': 'status-paid', // Map DELIVERING to PAID style (blue)
+      'DELIVERING': 'status-delivering',
       'FULFILLED': 'status-fulfilled',
       'CANCELLED': 'status-cancelled',
       'FAILED': 'status-failed',
@@ -252,7 +259,7 @@ function UserDashboard() {
   };
 
   const canCancelOrder = (status) => {
-    return ['CREATED', 'PAID', 'DELIVERING'].includes(status);
+    return ['CREATED', 'PAID'].includes(status);
   };
 
   const getTotalStock = (productId) => {
